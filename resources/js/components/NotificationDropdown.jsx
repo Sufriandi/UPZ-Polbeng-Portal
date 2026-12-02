@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import useBodyScrollLock from '../hooks/useBodyScrollLock';
 import {
     Bell,
     Check,
@@ -11,7 +12,8 @@ import {
     CheckCheck,
     X,
     ExternalLink,
-    BellRing
+    BellRing,
+    Megaphone
 } from 'lucide-react';
 
 const NotificationDropdown = () => {
@@ -20,6 +22,9 @@ const NotificationDropdown = () => {
     const [isOpen, setIsOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [toasts, setToasts] = useState([]);
+    const [isMobile, setIsMobile] = useState(() =>
+        typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false
+    );
     const [desktopPermission, setDesktopPermission] = useState(
         typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'denied'
     );
@@ -28,6 +33,17 @@ const NotificationDropdown = () => {
     const navigate = useNavigate();
     const initialLoadedRef = useRef(false);
     const latestSeenIdRef = useRef(0);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const mq = window.matchMedia('(max-width: 639px)');
+        const update = (e) => setIsMobile(e.matches);
+        setIsMobile(mq.matches);
+        mq.addEventListener('change', update);
+        return () => mq.removeEventListener('change', update);
+    }, []);
+
+    useBodyScrollLock(isOpen && isMobile);
 
     // Audio chime menggunakan browser Web Audio API (tanpa file audio eksternal)
     const playNotificationChime = () => {
@@ -73,7 +89,7 @@ const NotificationDropdown = () => {
                 setDesktopPermission(perm);
                 if (perm === 'granted') {
                     new Notification('Pusat Notifikasi Aktif', {
-                        body: 'Anda akan menerima pemberitahuan kegiatan & presensi secara real-time.',
+                        body: 'Anda akan menerima pemberitahuan kegiatan & presensi secara langsung.',
                         icon: '/UPZ_polbeng.webp',
                     });
                 }
@@ -109,8 +125,9 @@ const NotificationDropdown = () => {
                 });
                 nativeNotif.onclick = () => {
                     window.focus();
-                    if (item.action_url) {
-                        navigate(item.action_url);
+                    const target = resolveActionUrl(item);
+                    if (target) {
+                        navigate(target);
                     }
                 };
             } catch (e) {
@@ -123,6 +140,8 @@ const NotificationDropdown = () => {
             window.dispatchEvent(new CustomEvent('upz:activity_updated', { detail: item }));
         } else if (item.type === 'status_update') {
             window.dispatchEvent(new CustomEvent('upz:status_updated', { detail: item }));
+        } else if (item.type === 'announcement') {
+            window.dispatchEvent(new CustomEvent('upz:announcement_updated', { detail: item }));
         }
     };
 
@@ -215,6 +234,14 @@ const NotificationDropdown = () => {
         };
     }, [isOpen]);
 
+    const resolveActionUrl = (item) => {
+        if (!item) return null;
+        if (item.type === 'announcement' && (!item.action_url || item.action_url === '/dashboard')) {
+            return '/notifications?tab=announcements';
+        }
+        return item.action_url || '/notifications';
+    };
+
     const handleMarkAsRead = async (id, actionUrl) => {
         try {
             await api.put(`/notifications/${id}/read`);
@@ -269,6 +296,8 @@ const NotificationDropdown = () => {
                 return <Clock className="w-4 h-4 text-amber-600" />;
             case 'status_update':
                 return <Award className="w-4 h-4 text-blue-600" />;
+            case 'announcement':
+                return <Megaphone className="w-4 h-4 text-emerald-600" />;
             default:
                 return <Info className="w-4 h-4 text-slate-600" />;
         }
@@ -304,12 +333,12 @@ const NotificationDropdown = () => {
                             </p>
                             <div className="flex items-center justify-between mt-2 pt-1 border-t border-slate-800">
                                 <span className="text-[10px] text-slate-400">Baru saja</span>
-                                {toast.action_url && (
+                                {resolveActionUrl(toast) && (
                                     <button
                                         type="button"
                                         onClick={() => {
                                             removeToast(toast.id);
-                                            handleMarkAsRead(toast.id, toast.action_url);
+                                            handleMarkAsRead(toast.id, resolveActionUrl(toast));
                                         }}
                                         className="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer transition"
                                     >
@@ -341,9 +370,17 @@ const NotificationDropdown = () => {
                     )}
                 </button>
 
+                {/* Mobile Backdrop */}
+                {isOpen && (
+                    <div
+                        className="fixed inset-0 bg-black/20 z-40 sm:hidden"
+                        onClick={() => setIsOpen(false)}
+                    />
+                )}
+
                 {/* Dropdown Panel */}
                 {isOpen && (
-                    <div className="absolute right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 mt-2 w-[calc(100vw-24px)] sm:w-80 md:w-96 max-w-sm bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                    <div className="fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[75vh] bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden z-50 flex flex-col animate-in fade-in slide-in-from-top-2 duration-150">
                         {/* Header */}
                         <div className="p-3.5 sm:p-4 bg-slate-900 text-white flex items-center justify-between">
                             <div className="flex items-center gap-2">
@@ -386,7 +423,7 @@ const NotificationDropdown = () => {
                         )}
 
                         {/* List Notifications */}
-                        <div className="max-h-[380px] overflow-y-auto divide-y divide-gray-100">
+                        <div className="flex-1 max-h-[380px] overflow-y-auto overscroll-contain divide-y divide-gray-100">
                             {notifications.length === 0 ? (
                                 <div className="p-8 text-center text-slate-400 text-xs">
                                     <Bell className="w-8 h-8 mx-auto mb-2 text-slate-300 opacity-60" />
@@ -399,7 +436,7 @@ const NotificationDropdown = () => {
                                 notifications.map((item) => (
                                     <div
                                         key={item.id}
-                                        onClick={() => handleMarkAsRead(item.id, item.action_url)}
+                                        onClick={() => handleMarkAsRead(item.id, resolveActionUrl(item))}
                                         className={`p-3.5 sm:p-4 hover:bg-slate-50 transition cursor-pointer flex items-start gap-3 ${
                                             !item.is_read ? 'bg-emerald-50/40' : ''
                                         }`}
@@ -432,6 +469,17 @@ const NotificationDropdown = () => {
                                     </div>
                                 ))
                             )}
+                        </div>
+
+                        {/* Footer Link */}
+                        <div className="px-3.5 py-2.5 bg-slate-50 border-t border-slate-100 text-center text-[11px] font-bold">
+                            <Link
+                                to="/notifications"
+                                onClick={() => setIsOpen(false)}
+                                className="inline-flex items-center justify-center w-full text-[#1f5d40] hover:text-[#164730] transition"
+                            >
+                                Lihat Semua Notifikasi
+                            </Link>
                         </div>
                     </div>
                 )}

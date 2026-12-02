@@ -15,6 +15,8 @@ class ProgramPendaftaran extends Model
 
     protected $casts = [
         'konfigurasi_biodata' => 'array',
+        'is_archived' => 'boolean',
+        'is_purna' => 'boolean',
     ];
 
     public function jenisDokumen(): HasMany
@@ -40,6 +42,68 @@ class ProgramPendaftaran extends Model
     public function activities(): HasMany
     {
         return $this->hasMany(Activity::class, 'program_id');
+    }
+
+    public function getTahapPendaftaranAttribute(): ?TahapanProgram
+    {
+        return $this->tahapan()
+            ->where('nama_tahap', 'like', '%Pendaftaran%')
+            ->orderBy('urutan', 'asc')
+            ->first();
+    }
+
+    public function isRegistrationOpen(): bool
+    {
+        if ($this->isPurnaProgram() || ($this->status_publikasi !== 'published')) {
+            return false;
+        }
+
+        $tahap = $this->tahap_pendaftaran;
+        if (!$tahap || !$tahap->tanggal_mulai || !$tahap->tanggal_selesai) {
+            return true;
+        }
+
+        $today = \Carbon\Carbon::now()->format('Y-m-d');
+        return $today >= $tahap->tanggal_mulai->format('Y-m-d') && $today <= $tahap->tanggal_selesai->format('Y-m-d');
+    }
+
+    public function isDeadlinePassed(): bool
+    {
+        $tahap = $this->tahap_pendaftaran;
+        if (!$tahap || !$tahap->tanggal_selesai) {
+            return false;
+        }
+
+        $today = \Carbon\Carbon::now()->format('Y-m-d');
+        return $today > $tahap->tanggal_selesai->format('Y-m-d');
+    }
+
+    public function isPurnaProgram(): bool
+    {
+        return (bool) $this->is_purna
+            || (bool) $this->is_archived
+            || str_contains(strtolower((string) $this->nama_program), '(purna)');
+    }
+
+    public function getTahapPengumumanAttribute(): ?TahapanProgram
+    {
+        return $this->tahapan()
+            ->where(function ($q) {
+                $q->where('nama_tahap', 'like', '%Pengumuman%')
+                  ->orWhere('nama_tahap', 'like', '%Hasil%');
+            })
+            ->first();
+    }
+
+    public function isMasaPengumuman(): bool
+    {
+        $tahap = $this->tahap_pengumuman;
+        if (!$tahap || !$tahap->tanggal_mulai) {
+            return true;
+        }
+
+        $today = \Carbon\Carbon::now()->format('Y-m-d');
+        return $today >= $tahap->tanggal_mulai->format('Y-m-d');
     }
 
     /**

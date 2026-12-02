@@ -62,7 +62,7 @@ const PwaInstallPrompt = () => {
                 <div>
                     <h4 className="text-xs font-bold leading-tight">Pasang Aplikasi di Layar HP</h4>
                     <p className="text-[10px] text-emerald-100 mt-0.5 leading-relaxed">
-                        Akses portal lebih cepat dan stabil tanpa membuka browser secara manual.
+                        Akses portal lebih cepat dan stabil langsung dari layar beranda.
                     </p>
                     <button
                         type="button"

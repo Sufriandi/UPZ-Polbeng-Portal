@@ -54,6 +54,8 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    'qr_secret' => env('QR_SIGNING_SECRET', env('INTERNAL_API_SECRET', 'upz-polbeng-internal-secret-key-2026')),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

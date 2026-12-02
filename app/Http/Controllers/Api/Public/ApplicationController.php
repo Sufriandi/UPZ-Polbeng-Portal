@@ -7,6 +7,7 @@ use App\Models\DokumenPendaftaran;
 use App\Models\Pendaftar;
 use App\Models\Pendaftaran;
 use App\Models\RiwayatDokumen;
+use App\Support\AdminNotifier;
 use Illuminate\Http\Request;
 
 class ApplicationController extends Controller
@@ -17,7 +18,7 @@ class ApplicationController extends Controller
     public function store(Request $request)
     {
         /** @var Pendaftar $pendaftar */
-        $pendaftar = $request->user();
+        $pendaftar = $request->user()->load('profil');
         $program = $pendaftar->program;
 
         if (!$program) {
@@ -25,6 +26,29 @@ class ApplicationController extends Controller
                 'success' => false,
                 'message' => 'Program beasiswa tidak ditemukan.',
             ], 404);
+        }
+
+        // Wajib melengkapi Pengaturan Profil Akun & Identitas Akademik terlebih dahulu
+        $profil = $pendaftar->profil;
+        $isProfileComplete = filled($pendaftar->nama)
+            && filled($pendaftar->no_hp)
+            && filled($profil?->nim)
+            && filled($profil?->program_studi)
+            && filled($profil?->jurusan)
+            && filled($profil?->angkatan);
+
+        if (!$isProfileComplete) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Harap lengkapi Identitas Akun & Akademik (Nama, No. HP/WhatsApp, NIM, Program Studi, Jurusan, dan Tahun Angkatan) pada menu Profil Saya sebelum mengunggah berkas persyaratan.',
+            ], 422);
+        }
+
+        if (!$program->isRegistrationOpen()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Batas waktu pendaftaran dan pengunggahan berkas untuk program ini telah berakhir atau belum dibuka.',
+            ], 422);
         }
 
         // Cek jika sudah pernah submit
@@ -79,6 +103,15 @@ class ApplicationController extends Controller
         }
 
         $pendaftaran->load('dokumen.jenisDokumen');
+
+        AdminNotifier::sendToRoles(
+            ['Super Admin', 'Admin Utama', 'Admin Kegiatan/Program'],
+            'Berkas Pendaftaran Baru Masuk',
+            "{$pendaftar->nama} mengunggah berkas pendaftaran untuk program {$program->nama_program}.",
+            'info',
+            '/admin/document-verification',
+            'Verifikasi Berkas'
+        );
 
         return response()->json([
             'success' => true,
@@ -144,6 +177,15 @@ class ApplicationController extends Controller
         if (!$masihAdaRevisi && $pendaftaran->status === 'Revisi') {
             $pendaftaran->update(['status' => 'Ditinjau']);
         }
+
+        AdminNotifier::sendToRoles(
+            ['Super Admin', 'Admin Utama', 'Admin Kegiatan/Program'],
+            'Revisi Berkas Diunggah Mahasiswa',
+            "{$pendaftar->nama} telah mengunggah perbaikan berkas '{$dokumen->jenisDokumen?->nama_dokumen}'.",
+            'info',
+            '/admin/document-verification',
+            'Tinjau Revisi'
+        );
 
         return response()->json([
             'success' => true,

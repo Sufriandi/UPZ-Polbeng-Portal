@@ -23,7 +23,11 @@ const Register = () => {
     const [error, setError] = useState(null);
 
     const handleChange = (e) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
+        const { name, value } = e.target;
+        const nextVal = (name === 'phone' || name === 'nim' || name === 'angkatan')
+            ? value.replace(/[^0-9]/g, '')
+            : value;
+        setFormData({ ...formData, [name]: nextVal });
     };
 
     const handleSubmit = async (e) => {
@@ -77,11 +81,12 @@ const Register = () => {
                                 </label>
                                 <input
                                     type="text"
+                                    inputMode="numeric"
                                     name="nim"
                                     required
                                     value={formData.nim}
                                     onChange={handleChange}
-                                    placeholder="Contoh: 1203201001"
+                                    placeholder="Masukkan NIM Anda"
                                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                             </div>

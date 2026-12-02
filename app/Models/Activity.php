@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Activity extends Model
@@ -33,13 +34,36 @@ class Activity extends Model
         'radius_meters' => 'float',
         'start_time' => 'datetime',
         'end_time' => 'datetime',
+        'attendance_locked_at' => 'datetime',
         'is_mandatory' => 'boolean',
         'is_active' => 'boolean',
+        'is_archived' => 'boolean',
     ];
+
+    public function scopeForProgram($query, ?int $programId)
+    {
+        if (!$programId) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($programId) {
+            $q->where('program_id', $programId)
+              ->orWhereHas('programs', fn ($pQ) => $pQ->where('program_pendaftarans.id', $programId))
+              ->orWhere(function ($subQ) {
+                  $subQ->whereNull('program_id')->doesntHave('programs');
+              });
+        });
+    }
 
     public function program(): BelongsTo
     {
         return $this->belongsTo(ProgramPendaftaran::class, 'program_id');
+    }
+
+    public function programs(): BelongsToMany
+    {
+        return $this->belongsToMany(ProgramPendaftaran::class, 'activity_programs', 'activity_id', 'program_id')
+            ->withTimestamps();
     }
 
     public function attendances(): HasMany
@@ -67,23 +91,17 @@ class Activity extends Model
         }
 
         $query = Pendaftar::query();
-        if ($activity->program_id) {
-            $query->where('program_id', $activity->program_id);
+        $programIds = $activity->programs()->pluck('program_pendaftarans.id')->toArray();
+        if (empty($programIds) && $activity->program_id) {
+            $programIds = [$activity->program_id];
+        }
+        if (!empty($programIds)) {
+            $query->whereIn('program_id', $programIds);
         }
 
-        $pendaftars = $query->where(function ($q) {
-            $q->whereHas('pendaftaran', function ($pQ) {
-                $pQ->whereIn('status', ['Lulus', 'Lulus Final', 'Lolos', 'Lulus Seleksi Berkas']);
-            });
+        $pendaftars = $query->whereHas('pendaftaran', function ($pQ) {
+            $pQ->whereIn('status', ['Lulus/Diterima', 'Lulus', 'Lulus Final', 'Lolos']);
         })->get();
-
-        if ($pendaftars->isEmpty()) {
-            $fallbackQuery = Pendaftar::query();
-            if ($activity->program_id) {
-                $fallbackQuery->where('program_id', $activity->program_id);
-            }
-            $pendaftars = $fallbackQuery->get();
-        }
 
         $formattedDate = $activity->start_time
             ? \Carbon\Carbon::parse($activity->start_time)->translatedFormat('d F Y, H:i') . ' WIB'
@@ -101,7 +119,7 @@ class Activity extends Model
                 'title' => $title,
                 'message' => $message,
                 'type' => 'activity_new',
-                'action_url' => '/kehadiran',
+                'action_url' => '/attendance',
                 'is_read' => false,
                 'read_at' => null,
             ]);

@@ -26,7 +26,9 @@ api.interceptors.response.use(
             // Jangan redirect otomatis jika sedang di endpoint login/register
             if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
                 localStorage.removeItem('portal_token');
-                localStorage.removeItem('portal_user');
+                localStorage.removeItem('portal_pendaftar');
+                localStorage.removeItem('portal_expires_at');
+                localStorage.removeItem('portal_last_activity');
                 window.location.href = '/login';
             }
         }

@@ -40,9 +40,24 @@ class Pendaftar extends Authenticatable
         return $this->belongsTo(ProgramPendaftaran::class, 'program_id');
     }
 
+    public function profil(): HasOne
+    {
+        return $this->hasOne(ProfilPendaftar::class, 'pendaftar_id');
+    }
+
     public function pendaftaran(): HasOne
     {
         return $this->hasOne(Pendaftaran::class, 'pendaftar_id');
+    }
+
+    public function penerimaBeasiswa(): HasOne
+    {
+        return $this->hasOne(PenerimaBeasiswa::class, 'pendaftar_id')->latestOfMany('id');
+    }
+
+    public function warningLetters(): HasMany
+    {
+        return $this->hasMany(WarningLetter::class, 'pendaftar_id')->orderByDesc('issued_date')->orderByDesc('id');
     }
 
     public function attendances(): HasMany

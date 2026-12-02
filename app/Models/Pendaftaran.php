@@ -16,6 +16,7 @@ class Pendaftaran extends Model
 
     protected $casts = [
         'submitted_at' => 'datetime',
+        'tanggal_sk' => 'date',
     ];
 
     public function pendaftar(): BelongsTo
@@ -47,37 +48,47 @@ class Pendaftaran extends Model
         $status = $pendaftaran->status;
         $title = null;
         $message = null;
-        $actionUrl = '/status-seleksi';
+        $actionUrl = '/selection-status';
 
+        // 1. Notifikasi Darurat: Perlu Revisi Dokumen (Langsung dikirim seketika)
         if (in_array($status, ['Perlu Revisi', 'Revisi'])) {
             $title = 'Perlu Revisi Dokumen Persyaratan';
             $catatan = $pendaftaran->catatan_admin ? " Catatan admin: {$pendaftaran->catatan_admin}" : "";
-            $message = "Terdapat dokumen pendaftaran yang memerlukan perbaikan.{$catatan} Silakan unggah perbaikan berkas Anda.";
-            $actionUrl = '/berkas';
-        } elseif (in_array($status, ['Lulus', 'Lulus Final', 'Lolos'])) {
+            $message = "Terdapat dokumen pendaftaran yang memerlukan perbaikan.{$catatan} Silakan unggah perbaikan berkas Anda melalui portal.";
+            $actionUrl = '/documents';
+        } 
+        // 2. Notifikasi Hasil Akhir: Langsung dikirim saat keputusan kelulusan ditetapkan
+        elseif (in_array($status, ['Lulus', 'Lulus/Diterima', 'Lulus Final', 'Lolos'])) {
             $title = 'Selamat! Anda Ditetapkan Sebagai Penerima Beasiswa';
-            $message = "Selamat, Anda resmi dinyatakan LULUS sebagai penerima beasiswa UPZ Polbeng. Akses dashboard monitoring untuk melihat agenda dan presensi.";
+            $catatan = $pendaftaran->catatan_admin ? " Catatan: {$pendaftaran->catatan_admin}" : "";
+            $message = "Selamat, Anda resmi dinyatakan LULUS/DITERIMA sebagai penerima beasiswa UPZ Polbeng.{$catatan} Akses dashboard monitoring untuk melihat agenda dan presensi.";
             $actionUrl = '/monitoring';
-        } elseif (in_array($status, ['Lulus Seleksi Berkas'])) {
-            $title = 'Lulus Seleksi Berkas Administrasi';
-            $message = "Selamat, berkas administrasi Anda telah diverifikasi dan dinyatakan LULUS. Pantau jadwal tahapan berikutnya.";
-            $actionUrl = '/status-seleksi';
-        } elseif (in_array($status, ['Tidak Lolos', 'Tidak Lulus'])) {
+        } 
+        elseif (in_array($status, ['Ditolak', 'Tidak Lolos', 'Tidak Lulus', 'Gugur'])) {
             $title = 'Pembaruan Hasil Seleksi Beasiswa';
-            $message = "Mohon maaf, Anda belum berhasil pada tahapan seleksi beasiswa kali ini. Terima kasih atas partisipasi Anda.";
-            $actionUrl = '/status-seleksi';
+            $catatan = $pendaftaran->catatan_admin ? " Alasan / Catatan: {$pendaftaran->catatan_admin}" : "";
+            $message = "Mohon maaf, Anda belum berhasil pada tahapan seleksi beasiswa kali ini.{$catatan} Terima kasih banyak atas partisipasi Anda.";
+            $actionUrl = '/selection-status';
         }
+        // Catatan: Status perantara seperti 'Lulus Seleksi Berkas' TIDAK dikirim ke notifikasi portal mahasiswa
 
         if ($title && $message && $pendaftaran->pendaftar_id) {
-            Notification::create([
-                'pendaftar_id' => $pendaftaran->pendaftar_id,
-                'title' => $title,
-                'message' => $message,
-                'type' => 'status_update',
-                'action_url' => $actionUrl,
-                'is_read' => false,
-                'read_at' => null,
-            ]);
+            $existingNotif = Notification::where('pendaftar_id', $pendaftaran->pendaftar_id)
+                ->where('title', $title)
+                ->where('created_at', '>=', now()->subMinutes(5))
+                ->exists();
+
+            if (!$existingNotif) {
+                Notification::create([
+                    'pendaftar_id' => $pendaftaran->pendaftar_id,
+                    'title' => $title,
+                    'message' => $message,
+                    'type' => 'status_update',
+                    'action_url' => $actionUrl,
+                    'is_read' => false,
+                    'read_at' => null,
+                ]);
+            }
         }
     }
 }

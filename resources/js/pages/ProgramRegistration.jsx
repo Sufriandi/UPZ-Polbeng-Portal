@@ -15,6 +15,10 @@ const ProgramRegistration = () => {
 
     const [formData, setFormData] = useState({
         nama: '',
+        nim: '',
+        program_studi: '',
+        jurusan: '',
+        angkatan: '',
         email: '',
         no_hp: '',
         password: '',
@@ -50,7 +54,11 @@ const ProgramRegistration = () => {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setFormData((prev) => ({ ...prev, [name]: value }));
+        let nextValue = value;
+        if (name === 'no_hp' || name === 'nim' || name === 'angkatan') {
+            nextValue = value.replace(/[^0-9]/g, '');
+        }
+        setFormData((prev) => ({ ...prev, [name]: nextValue }));
         if (fieldErrors[name]) {
             setFieldErrors((prev) => ({ ...prev, [name]: null }));
         }
@@ -61,6 +69,11 @@ const ProgramRegistration = () => {
         setErrorMsg(null);
         setFieldErrors({});
 
+        if (!/^[0-9]{9,15}$/.test(formData.no_hp)) {
+            setFieldErrors({ no_hp: ['Nomor HP / WhatsApp wajib berupa angka 9–15 digit.'] });
+            return;
+        }
+
         if (formData.password !== formData.password_confirmation) {
             setFieldErrors({ password_confirmation: ['Konfirmasi kata sandi tidak cocok.'] });
             return;
@@ -70,7 +83,6 @@ const ProgramRegistration = () => {
 
         try {
             await registerForProgram(slug, formData);
-            // Sukses terdaftar dan langsung login
             navigate('/dashboard');
         } catch (err) {
             if (err.response && err.response.status === 422 && err.response.data.errors) {
@@ -112,10 +124,7 @@ const ProgramRegistration = () => {
 
     return (
         <div className="min-h-screen lg:h-screen flex flex-col lg:flex-row lg:overflow-hidden bg-white lg:bg-[#F8FAFC]" style={{ fontFamily: "'Inter', sans-serif" }}>
-
-            {/* Left Panel (Header on Mobile, Sidebar on Desktop) */}
             <div className="w-full lg:w-5/12 bg-[#1a5c3e] flex-shrink-0 flex flex-col justify-between p-8 sm:p-12 lg:p-14 xl:p-16 relative overflow-hidden">
-                {/* Decorative circles */}
                 <div className="absolute -top-20 -right-20 w-56 h-56 lg:w-80 lg:h-80 rounded-full bg-white/5"></div>
                 <div className="absolute -bottom-32 -left-16 w-72 h-72 lg:w-96 lg:h-96 rounded-full bg-white/5"></div>
 
@@ -123,53 +132,85 @@ const ProgramRegistration = () => {
                     <p className="text-white/60 text-xs font-semibold uppercase tracking-[0.2em] mb-3 lg:mb-4">Registrasi Pendaftar</p>
                     <h1 className="text-white text-3xl sm:text-4xl font-extrabold leading-tight mb-4 lg:mb-5">{program.nama_program}</h1>
                     <p className="text-white/70 text-sm sm:text-base leading-relaxed max-w-lg">
-                        Silakan lengkapi data diri Anda di formulir pendaftaran. Pastikan alamat email dan nomor telepon (WhatsApp) Anda aktif.
+                        Silakan lengkapi data akademik dan kontak Anda. Pastikan NIM, Program Studi, alamat email, dan nomor WhatsApp diisi dengan benar.
                     </p>
                 </div>
             </div>
 
-            {/* Right Panel (Form) */}
-            <div className="flex-1 bg-white flex flex-col justify-center px-6 py-10 sm:p-12 lg:p-16 xl:p-24 lg:overflow-y-auto" style={{ scrollbarWidth: 'thin', scrollbarColor: '#e2e8f0 transparent' }}>
-                <div className="w-full max-w-md mx-auto">
-                    
-                    <div className="mb-8 lg:mb-10">
+            <div className="flex-1 bg-white flex flex-col justify-center px-6 py-10 sm:p-12 lg:p-14 xl:p-20 lg:overflow-y-auto" style={{ scrollbarWidth: 'thin', scrollbarColor: '#e2e8f0 transparent' }}>
+                <div className="w-full max-w-lg mx-auto">
+                    <div className="mb-6 lg:mb-8">
                         <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-2">Buat Akun Baru</h2>
-                        <p className="text-gray-500 text-sm sm:text-base">Masukan informasi dasar untuk memulai pendaftaran.</p>
+                        <p className="text-gray-500 text-sm sm:text-base">Masukkan informasi identitas mahasiswa untuk memulai pendaftaran.</p>
                     </div>
 
                     {errorMsg && (
-                        <div className="mb-6 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-start gap-3">
+                        <div className="mb-5 p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-start gap-3">
                             <svg className="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                             <div>{errorMsg}</div>
                         </div>
                     )}
 
-                    {/* Form */}
-                    <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">
-                        
-                        {/* Nama Lengkap */}
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                        {/* Nama Lengkap & NIM */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-3">
+                            <div>
+                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">Nama Lengkap <span className="text-red-500">*</span></label>
+                                <input name="nama" type="text" required value={formData.nama} onChange={handleChange}
+                                    className="w-full px-4 py-3 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
+                                    placeholder="Sesuai KTM / KTP resmi" />
+                                {fieldErrors.nama && <p className="text-red-500 text-xs mt-1 font-medium">{fieldErrors.nama[0]}</p>}
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">NIM <span className="text-red-500">*</span></label>
+                                <input name="nim" type="text" inputMode="numeric" maxLength={20} required value={formData.nim} onChange={handleChange}
+                                    className="w-full px-4 py-3 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
+                                    placeholder="Nomor Induk Mahasiswa" />
+                                {fieldErrors.nim && <p className="text-red-500 text-xs mt-1 font-medium">{fieldErrors.nim[0]}</p>}
+                            </div>
+                        </div>
+
+                        {/* Program Studi, Jurusan & Angkatan */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-3">
+                            <div className="sm:col-span-2">
+                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">Program Studi <span className="text-red-500">*</span></label>
+                                <input name="program_studi" type="text" required value={formData.program_studi} onChange={handleChange}
+                                    className="w-full px-4 py-3 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
+                                    placeholder="D4 Rekayasa Perangkat Lunak" />
+                                {fieldErrors.program_studi && <p className="text-red-500 text-xs mt-1 font-medium">{fieldErrors.program_studi[0]}</p>}
+                            </div>
+                            <div>
+                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">Angkatan <span className="text-red-500">*</span></label>
+                                <input name="angkatan" type="text" inputMode="numeric" maxLength={4} required value={formData.angkatan} onChange={handleChange}
+                                    className="w-full px-4 py-3 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
+                                    placeholder="2024" />
+                                {fieldErrors.angkatan && <p className="text-red-500 text-xs mt-1 font-medium">{fieldErrors.angkatan[0]}</p>}
+                            </div>
+                        </div>
+
+                        {/* Jurusan */}
                         <div>
-                            <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">Nama Lengkap</label>
-                            <input name="nama" type="text" required value={formData.nama} onChange={handleChange}
-                                className="w-full px-4 py-3 sm:py-3.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
-                                placeholder="Sesuai KTP / identitas resmi" />
-                            {fieldErrors.nama && <p className="text-red-500 text-xs mt-1 font-medium">{fieldErrors.nama[0]}</p>}
+                            <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">Jurusan <span className="text-red-500">*</span></label>
+                            <input name="jurusan" type="text" required value={formData.jurusan} onChange={handleChange}
+                                className="w-full px-4 py-3 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
+                                placeholder="Teknik Informatika" />
+                            {fieldErrors.jurusan && <p className="text-red-500 text-xs mt-1 font-medium">{fieldErrors.jurusan[0]}</p>}
                         </div>
 
                         {/* Email & WhatsApp */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-3">
                             <div>
-                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">Email</label>
+                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">Email <span className="text-red-500">*</span></label>
                                 <input name="email" type="email" required value={formData.email} onChange={handleChange}
-                                    className="w-full px-4 py-3 sm:py-3.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
-                                    placeholder="contoh@email.com" />
+                                    className="w-full px-4 py-3 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
+                                    placeholder="nama@polbeng.ac.id" />
                                 {fieldErrors.email && <p className="text-red-500 text-xs mt-1 font-medium">{fieldErrors.email[0]}</p>}
                             </div>
                             <div>
-                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">WhatsApp</label>
-                                <input name="no_hp" type="text" required value={formData.no_hp} onChange={handleChange}
-                                    className="w-full px-4 py-3 sm:py-3.5 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
-                                    placeholder="08xxxxxxxxxx" />
+                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">No. HP / WhatsApp <span className="text-red-500">*</span></label>
+                                <input name="no_hp" type="tel" inputMode="numeric" pattern="[0-9]{9,15}" maxLength={15} required value={formData.no_hp} onChange={handleChange}
+                                    className="w-full px-4 py-3 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
+                                    placeholder="08xxxxxxxxxx (hanya angka)" />
                                 {fieldErrors.no_hp && <p className="text-red-500 text-xs mt-1 font-medium">{fieldErrors.no_hp[0]}</p>}
                             </div>
                         </div>
@@ -177,10 +218,10 @@ const ProgramRegistration = () => {
                         {/* Passwords */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-3">
                             <div>
-                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">Kata Sandi</label>
+                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">Kata Sandi <span className="text-red-500">*</span></label>
                                 <div className="relative">
                                     <input name="password" type={showPassword ? 'text' : 'password'} required minLength={8} value={formData.password} onChange={handleChange}
-                                        className="w-full px-4 py-3 sm:py-3.5 pr-11 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
+                                        className="w-full px-4 py-3 pr-11 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
                                         placeholder="Min. 8 karakter" />
                                     <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 flex items-center pr-4 text-gray-400 hover:text-gray-600">
                                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -189,11 +230,11 @@ const ProgramRegistration = () => {
                                 {fieldErrors.password && <p className="text-red-500 text-xs mt-1 font-medium">{fieldErrors.password[0]}</p>}
                             </div>
                             <div>
-                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">Konfirmasi</label>
+                                <label className="block text-xs font-bold text-gray-600 uppercase tracking-wide mb-1.5">Konfirmasi <span className="text-red-500">*</span></label>
                                 <div className="relative">
                                     <input name="password_confirmation" type={showConfirmPassword ? 'text' : 'password'} required minLength={8} value={formData.password_confirmation} onChange={handleChange}
-                                        className="w-full px-4 py-3 sm:py-3.5 pr-11 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
-                                        placeholder="Ulangi sandi" />
+                                        className="w-full px-4 py-3 pr-11 text-sm text-gray-900 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition-all"
+                                        placeholder="Ulangi kata sandi" />
                                     <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute inset-y-0 right-0 flex items-center pr-4 text-gray-400 hover:text-gray-600">
                                         {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                     </button>
@@ -202,8 +243,7 @@ const ProgramRegistration = () => {
                             </div>
                         </div>
 
-                        {/* Submit */}
-                        <div className="pt-3">
+                        <div className="pt-2">
                             <button type="submit" disabled={submitting}
                                 className="w-full flex items-center justify-center gap-2 py-4 px-6 bg-[#1a5c3e] hover:bg-[#134a31] text-white text-[15px] font-bold rounded-xl transition-all duration-200 shadow-md hover:shadow-lg hover:-translate-y-0.5 disabled:opacity-60">
                                 {submitting ? 'Memproses...' : 'Daftar Akun Sekarang'}
@@ -212,7 +252,7 @@ const ProgramRegistration = () => {
                         </div>
                     </form>
 
-                    <p className="text-center text-sm text-gray-500 mt-8">
+                    <p className="text-center text-sm text-gray-500 mt-6">
                         Sudah punya akun?
                         <Link to="/login" className="font-bold text-[#1a5c3e] hover:underline ml-1">Masuk di sini</Link>
                     </p>

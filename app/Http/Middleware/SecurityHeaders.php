@@ -32,8 +32,20 @@ class SecurityHeaders
         // Allow camera & geolocation on self domain for attendance capture
         $response->headers->set('Permissions-Policy', 'camera=(self), geolocation=(self), microphone=()');
 
-        // Content Security Policy
-        $csp = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https: blob:; font-src 'self' data: https:; connect-src 'self' https:; frame-ancestors 'self';";
+        // Content Security Policy (compatible with React & Vite dev server in local)
+        $viteOrigins = app()->isLocal()
+            ? "http: ws: "
+            : "";
+
+        $csp = "default-src 'self' {$viteOrigins}; " .
+               "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https: {$viteOrigins}; " .
+               "worker-src 'self' blob:; " .
+               "style-src 'self' 'unsafe-inline' https: {$viteOrigins}; " .
+               "img-src 'self' data: https: blob: {$viteOrigins}; " .
+               "font-src 'self' data: https: {$viteOrigins}; " .
+               "connect-src 'self' https: {$viteOrigins}; " .
+               "frame-ancestors 'self';";
+
         $response->headers->set('Content-Security-Policy', $csp);
 
         return $response;

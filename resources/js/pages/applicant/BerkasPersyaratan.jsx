@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import {
     FileText,
-    UploadCloud,
-    Download,
     Eye,
     CheckCircle2,
     AlertCircle,
-    Check
+    CalendarOff,
+    Compass,
+    UserCheck
 } from 'lucide-react';
 
 const BerkasPersyaratan = () => {
-    const { pendaftar, program, pendaftaran, isLulus, fetchUser } = useAuth();
+    const { pendaftar, program, pendaftaran, programLifecycle, isLulus, isProfileComplete, fetchUser } = useAuth();
     const navigate = useNavigate();
 
     const [docsToUpload, setDocsToUpload] = useState({});
@@ -27,10 +27,13 @@ const BerkasPersyaratan = () => {
 
     // If awardee, redirect to archive page
     if (isLulus) {
-        return <Navigate to="/arsip-berkas" replace />;
+        return <Navigate to="/document-archive" replace />;
     }
 
     if (!pendaftar) return null;
+
+    const isDeadlineMissed = Boolean(!pendaftaran && programLifecycle?.is_deadline_missed);
+    const mustCompleteProfile = Boolean(!pendaftaran && !isProfileComplete);
 
     // Submit Initial Application Documents
     const handleAppSubmit = async (e) => {
@@ -53,7 +56,7 @@ const BerkasPersyaratan = () => {
             if (res.data.success) {
                 setAppMsg('Pendaftaran dan dokumen persyaratan berhasil dikirim!');
                 await fetchUser();
-                navigate('/status-seleksi');
+                navigate('/selection-status');
             }
         } catch (err) {
             setAppError(err.response?.data?.message || 'Gagal mengirim berkas persyaratan.');
@@ -90,12 +93,12 @@ const BerkasPersyaratan = () => {
     };
 
     return (
-        <div className="space-y-4 sm:space-y-6">
+        <div className="space-y-3.5 sm:space-y-5">
             <div>
-                <h1 className="text-lg sm:text-2xl font-black text-gray-900 tracking-tight">
+                <h1 className="text-base sm:text-xl font-extrabold text-slate-900 tracking-tight leading-tight">
                     Dokumen Persyaratan Beasiswa
                 </h1>
-                <p className="text-xs sm:text-sm text-gray-500 mt-0.5 sm:mt-1">
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
                     Pastikan seluruh dokumen bertipe PDF dan berukuran maksimal 2MB per berkas.
                 </p>
             </div>
@@ -114,6 +117,59 @@ const BerkasPersyaratan = () => {
                 </div>
             )}
 
+            {isDeadlineMissed ? (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 space-y-3">
+                    <div className="flex items-start gap-3">
+                        <div className="p-2.5 bg-amber-100 text-amber-700 rounded-xl flex-shrink-0">
+                            <CalendarOff className="w-6 h-6" />
+                        </div>
+                        <div className="space-y-1">
+                            <h2 className="text-base sm:text-lg font-extrabold text-amber-950">
+                                Batas Waktu Pengunggahan Berkas Telah Berakhir
+                            </h2>
+                            <p className="text-xs sm:text-sm text-amber-900/90 leading-relaxed">
+                                Periode pendaftaran dan unggah berkas untuk program <strong>{program?.nama_program}</strong> telah ditutup
+                                {programLifecycle?.registration_deadline_label ? ` pada ${programLifecycle.registration_deadline_label}` : ''}.
+                                Anda tidak dapat lagi mengirim berkas baru untuk program ini, tetapi dapat mendaftar pada program lain yang masih dibuka.
+                            </p>
+                        </div>
+                    </div>
+                    <div>
+                        <Link
+                            to="/"
+                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold rounded-xl transition"
+                        >
+                            <Compass className="w-4 h-4" />
+                            <span>Lihat Program Beasiswa Dibuka</span>
+                        </Link>
+                    </div>
+                </div>
+            ) : mustCompleteProfile ? (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 space-y-3">
+                    <div className="flex items-start gap-3">
+                        <div className="p-2.5 bg-amber-100 text-amber-700 rounded-xl flex-shrink-0">
+                            <UserCheck className="w-6 h-6" />
+                        </div>
+                        <div className="space-y-1">
+                            <h2 className="text-base sm:text-lg font-extrabold text-amber-950">
+                                Lengkapi Pengaturan Profil Akun Terlebih Dahulu
+                            </h2>
+                            <p className="text-xs sm:text-sm text-amber-900/90 leading-relaxed">
+                                Sebelum mengunggah dokumen persyaratan beasiswa, Anda wajib melengkapi seluruh data identitas akademik (<strong>NIM, Program Studi, Jurusan, Tahun Angkatan</strong>) dan Nomor HP/WhatsApp di menu <strong>Profil Saya</strong>.
+                            </p>
+                        </div>
+                    </div>
+                    <div>
+                        <Link
+                            to="/profile"
+                            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#1D6B48] hover:bg-[#155438] text-white text-xs sm:text-sm font-bold rounded-xl transition"
+                        >
+                            <UserCheck className="w-4 h-4" />
+                            <span>Lengkapi Profil Saya Sekarang</span>
+                        </Link>
+                    </div>
+                </div>
+            ) : (
             <form onSubmit={handleAppSubmit}>
                 <div className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden transition-all duration-300 hover:shadow-md">
                     <div className="px-4 py-3.5 sm:px-6 sm:py-5 border-b border-gray-100 flex items-center space-x-3">
@@ -267,6 +323,7 @@ const BerkasPersyaratan = () => {
                     )}
                 </div>
             </form>
+            )}
         </div>
     );
 };

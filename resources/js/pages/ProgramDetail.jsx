@@ -1,25 +1,23 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import {
-    GraduationCap,
-    Calendar,
-    FileCheck,
-    CheckCircle2,
-    ArrowLeft,
-    ArrowRight,
     AlertTriangle,
-    Clock,
-    ShieldCheck
+    ArrowLeft,
 } from 'lucide-react';
 
 const ProgramDetail = () => {
     const { slug, id } = useParams();
     const identifier = slug || id;
+    const navigate = useNavigate();
+    const { pendaftar, programLifecycle, switchProgram } = useAuth();
 
     const [program, setProgram] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [switching, setSwitching] = useState(false);
+    const [switchError, setSwitchError] = useState(null);
 
     useEffect(() => {
         const fetchProgram = async () => {
@@ -165,10 +163,53 @@ const ProgramDetail = () => {
                                             DIBUKA
                                         </div>
                                         <p className="text-sm text-gray-500 mb-4 leading-relaxed">Segera ajukan pendaftaran sebelum periode berakhir.</p>
-                                        <Link to={`/${program.slug}/daftar`} className="w-full flex items-center justify-center px-4 py-3 rounded-xl text-sm font-bold text-white bg-[#1D6B48] hover:bg-[#155438] transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5">
-                                            Daftar Sekarang
-                                            <svg className="ml-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                                        </Link>
+                                        {switchError && (
+                                            <div className="mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
+                                                {switchError}
+                                            </div>
+                                        )}
+                                        {pendaftar ? (
+                                            Number(pendaftar.program_id) === Number(program.id) ? (
+                                                <Link to="/dashboard" className="w-full flex items-center justify-center px-4 py-3 rounded-xl text-sm font-bold text-white bg-[#1D6B48] hover:bg-[#155438] transition-all shadow-sm">
+                                                    Buka Dashboard Saya
+                                                    <svg className="ml-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                                                </Link>
+                                            ) : programLifecycle?.can_reapply ? (
+                                                <button
+                                                    type="button"
+                                                    disabled={switching}
+                                                    onClick={async () => {
+                                                        setSwitching(true);
+                                                        setSwitchError(null);
+                                                        try {
+                                                            await switchProgram(program.slug);
+                                                            navigate('/documents');
+                                                        } catch (err) {
+                                                            setSwitchError(err.response?.data?.message || err.message || 'Gagal mendaftar ke program.');
+                                                        } finally {
+                                                            setSwitching(false);
+                                                        }
+                                                    }}
+                                                    className="w-full flex items-center justify-center px-4 py-3 rounded-xl text-sm font-bold text-white bg-[#1D6B48] hover:bg-[#155438] transition-all shadow-sm cursor-pointer disabled:opacity-60"
+                                                >
+                                                    {switching ? 'Memproses...' : 'Daftar dengan Akun Anda'}
+                                                </button>
+                                            ) : (
+                                                <div className="space-y-2.5">
+                                                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+                                                        Akun Anda saat ini masih terdaftar aktif pada program beasiswa lain.
+                                                    </p>
+                                                    <Link to="/dashboard" className="w-full flex items-center justify-center px-4 py-2.5 rounded-xl text-xs font-bold text-[#1D6B48] bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition">
+                                                        Kembali ke Dashboard
+                                                    </Link>
+                                                </div>
+                                            )
+                                        ) : (
+                                            <Link to={`/${program.slug}/register`} className="w-full flex items-center justify-center px-4 py-3 rounded-xl text-sm font-bold text-white bg-[#1D6B48] hover:bg-[#155438] transition-all shadow-sm hover:shadow-md hover:-translate-y-0.5">
+                                                Daftar Sekarang
+                                                <svg className="ml-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                                            </Link>
+                                        )}
                                     </>
                                 ) : (
                                     <>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../../services/api';
+import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 import * as tf from '@tensorflow/tfjs';
 import * as blazeface from '@tensorflow-models/blazeface';
 import { X, Check, Camera, RefreshCw } from 'lucide-react';
@@ -294,7 +295,7 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
 
     const handleAttendanceSubmit = async () => {
         if (!activity || !snapshotBase64 || !currentCoords) {
-            alert('Foto snapshot live dan titik lokasi GPS wajib tersedia.');
+            alert('Foto kamera dan lokasi GPS wajib tersedia.');
             return;
         }
 
@@ -338,6 +339,8 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
         return Math.round(R * c);
     };
 
+    useBodyScrollLock(Boolean(isOpen && activity));
+
     if (!isOpen || !activity) return null;
 
     return (
@@ -346,7 +349,7 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
                 {/* Header Modal */}
                 <div className="p-3.5 sm:p-5 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
                     <div>
-                        <h3 className="text-xs sm:text-sm font-bold">Absensi Digital</h3>
+                        <h3 className="text-xs sm:text-sm font-bold">Presensi Kamera</h3>
                         <p className="text-[10px] sm:text-[11px] text-slate-400">{activity.title}</p>
                     </div>
                     <div className="flex items-center gap-1">
@@ -369,7 +372,7 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
                 </div>
 
                 {/* Body Modal */}
-                <div className="p-3.5 sm:p-6 space-y-3 sm:space-y-4 overflow-y-auto flex-1">
+                <div className="p-3.5 sm:p-6 space-y-3 sm:space-y-4 overflow-y-auto overscroll-contain flex-1">
                     <div className="relative w-full aspect-[3/4] sm:aspect-video bg-black rounded-xl sm:rounded-2xl overflow-hidden flex items-center justify-center shadow-inner">
                         {cameraStarting && (
                             <div className="absolute inset-0 flex items-center justify-center z-20 bg-slate-900">
@@ -396,7 +399,7 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
                         {snapshotBase64 && (
                             <img
                                 src={snapshotBase64}
-                                alt="Snapshot Presensi"
+                                alt="Foto Presensi"
                                 className="absolute inset-0 w-full h-full object-cover z-20"
                             />
                         )}
@@ -449,7 +452,7 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
                                         currentCoords.longitude,
                                         activity.latitude,
                                         activity.longitude
-                                    )} meter (Radius max: {activity.radius_meters}m)
+                                    )} meter (Maks. jarak: {activity.radius_meters}m)
                                 </span>
                             </div>
                         )}

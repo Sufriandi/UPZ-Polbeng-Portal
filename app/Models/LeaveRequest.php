@@ -16,6 +16,7 @@ class LeaveRequest extends Model
     protected $fillable = [
         'pendaftar_id',
         'activity_id',
+        'category',
         'reason',
         'proof_file_path',
         'proof_file_name',

@@ -14,7 +14,7 @@ const RiwayatKehadiran = () => {
 
     // Route Guard: If not awardee, redirect to applicant status
     if (!isLulus) {
-        return <Navigate to="/status-seleksi" replace />;
+        return <Navigate to="/selection-status" replace />;
     }
 
     const loadData = async () => {
@@ -157,11 +157,13 @@ const RiwayatKehadiran = () => {
                                                         ? 'bg-amber-100 text-amber-800'
                                                         : act.attendance.status === 'Izin'
                                                         ? 'bg-blue-100 text-blue-700'
+                                                        : act.attendance.status === 'Sakit'
+                                                        ? 'bg-indigo-100 text-indigo-700'
                                                         : 'bg-red-100 text-red-700'
                                                 }`}
                                             >
                                                 <CheckCircle2 className="w-3 h-3" />
-                                                {act.attendance.status}
+                                                {act.attendance.status === 'Hadir-Mencurigakan' ? 'Di Luar Radius' : act.attendance.status}
                                             </span>
                                         </div>
                                         <div className="flex flex-col sm:flex-row sm:flex-wrap gap-1 sm:gap-4 text-xs text-slate-500">
@@ -172,8 +174,8 @@ const RiwayatKehadiran = () => {
                                             <span className="flex items-center gap-1">
                                                 <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
                                                 {act.location_name}{' '}
-                                                {act.attendance?.distance_meters &&
-                                                    `(~${act.attendance.distance_meters}m)`}
+                                                {act.attendance?.distance_meters !== null && act.attendance?.distance_meters !== undefined &&
+                                                    `(jarak ~${Math.round(act.attendance.distance_meters)}m)`}
                                             </span>
                                         </div>
                                         <div className="text-[10px] sm:text-[11px] text-slate-400 pt-0.5">
@@ -183,8 +185,17 @@ const RiwayatKehadiran = () => {
                                                     act.attendance.server_timestamp || act.attendance.created_at
                                                 ).toLocaleString('id-ID')}
                                             </strong>{' '}
-                                            • {act.attendance.method || 'Digital'}
+                                            • Metode: {act.attendance.method || 'Digital'}
                                         </div>
+                                        {act.attendance?.note && (
+                                            <div className={`mt-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] leading-relaxed ${
+                                                act.attendance.status === 'Alfa' || act.attendance.status === 'Hadir-Mencurigakan'
+                                                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                                                    : 'bg-slate-50 border-slate-200 text-slate-600'
+                                            }`}>
+                                                <strong>Catatan:</strong> {act.attendance.note}
+                                            </div>
+                                        )}
                                     </div>
 
                                     {/* Status Badge on Desktop */}
@@ -197,11 +208,13 @@ const RiwayatKehadiran = () => {
                                                     ? 'bg-amber-100 text-amber-800'
                                                     : act.attendance.status === 'Izin'
                                                     ? 'bg-blue-100 text-blue-700'
+                                                    : act.attendance.status === 'Sakit'
+                                                    ? 'bg-indigo-100 text-indigo-700'
                                                     : 'bg-red-100 text-red-700'
                                             }`}
                                         >
                                             <CheckCircle2 className="w-3.5 h-3.5" />
-                                            {act.attendance.status}
+                                            {act.attendance.status === 'Hadir-Mencurigakan' ? 'Di Luar Radius' : act.attendance.status}
                                         </span>
                                     </div>
                                 </div>

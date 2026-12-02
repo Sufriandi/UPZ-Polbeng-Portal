@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
+import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 import { X, FileText, Upload, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 const LeaveRequestModal = ({ isOpen, onClose, activity, onSuccess }) => {
+    const [category, setCategory] = useState('Sakit');
     const [reason, setReason] = useState('');
     const [proofFile, setProofFile] = useState(null);
     const [submitting, setSubmitting] = useState(false);
@@ -12,12 +14,15 @@ const LeaveRequestModal = ({ isOpen, onClose, activity, onSuccess }) => {
     // Reset state setiap kali modal dibuka atau kegiatan berganti
     useEffect(() => {
         if (isOpen) {
+            setCategory('Sakit');
             setReason('');
             setProofFile(null);
             setError(null);
             setSuccessMsg(null);
         }
     }, [isOpen, activity]);
+
+    useBodyScrollLock(Boolean(isOpen && activity));
 
     if (!isOpen || !activity) return null;
 
@@ -40,6 +45,7 @@ const LeaveRequestModal = ({ isOpen, onClose, activity, onSuccess }) => {
         try {
             const formData = new FormData();
             formData.append('activity_id', activity.id);
+            formData.append('category', category);
             formData.append('reason', reason);
             formData.append('proof_file', proofFile);
 
@@ -62,10 +68,10 @@ const LeaveRequestModal = ({ isOpen, onClose, activity, onSuccess }) => {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 transition-opacity">
-            <div className="bg-white rounded-xl max-w-lg w-full overflow-hidden shadow-xl border border-slate-200 flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 transition-opacity">
+            <div className="bg-white rounded-xl max-w-lg w-full max-h-[92vh] overflow-y-auto overscroll-contain shadow-xl border border-slate-200 flex flex-col">
                 {/* Header Modal */}
-                <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-white">
+                <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-100 flex items-center justify-between bg-white sticky top-0 z-10">
                     <div className="flex items-center gap-2.5">
                         <div className="p-2 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">
                             <FileText className="w-5 h-5" />
@@ -89,7 +95,18 @@ const LeaveRequestModal = ({ isOpen, onClose, activity, onSuccess }) => {
                 </div>
 
                 {/* Form Body */}
-                <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+                <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 text-xs">
+                    {/* Peringatan & Ketentuan Resmi */}
+                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1 leading-relaxed">
+                        <p className="font-bold text-amber-900 flex items-center gap-1.5">
+                            <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                            <span>Ketentuan Permohonan Izin Ketidakhadiran</span>
+                        </p>
+                        <p className="text-[11px] text-amber-900/90">
+                            Pengajuan izin hanya diperuntukkan bagi kondisi yang <strong>benar-benar sah, mendesak, dan dapat dipertanggungjawabkan</strong> (bukan sekadar alasan untuk tidak hadir). Seluruh keterangan beserta bukti akan <strong>diverifikasi oleh pengurus UPZ Polbeng</strong>. Apabila disetujui, status kehadiran dicatat sebagai <strong>Izin</strong>; namun apabila dinilai tidak memenuhi ketentuan dan ditolak, maka status kehadiran akan dicatat sebagai <strong>Alfa</strong>.
+                        </p>
+                    </div>
+
                     {/* Ringkasan Kegiatan */}
                     <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
                         <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-0.5">
@@ -100,7 +117,7 @@ const LeaveRequestModal = ({ isOpen, onClose, activity, onSuccess }) => {
                         </h4>
                         <p className="text-xs text-slate-600 mt-0.5">
                             {new Date(activity.start_time).toLocaleString('id-ID')}
-                            {activity.location_name ? ` &bull; ${activity.location_name}` : ''}
+                            {activity.location_name ? ` • ${activity.location_name}` : ''}
                         </p>
                     </div>
 
@@ -117,6 +134,22 @@ const LeaveRequestModal = ({ isOpen, onClose, activity, onSuccess }) => {
                             <span>{successMsg}</span>
                         </div>
                     )}
+
+                    <div>
+                        <label className="block font-semibold text-slate-700 mb-1">
+                            Kategori Izin <span className="text-rose-500">*</span>
+                        </label>
+                        <select
+                            value={category}
+                            onChange={(e) => setCategory(e.target.value)}
+                            className="w-full p-2.5 border border-slate-300 rounded-lg focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none text-slate-900 text-xs bg-white"
+                        >
+                            <option value="Sakit">Sakit</option>
+                            <option value="Keperluan Keluarga / Mendesak">Keperluan Keluarga / Mendesak</option>
+                            <option value="Akademik / Tugas Kampus">Akademik / Tugas Kampus</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                    </div>
 
                     <div>
                         <label className="block font-semibold text-slate-700 mb-1">

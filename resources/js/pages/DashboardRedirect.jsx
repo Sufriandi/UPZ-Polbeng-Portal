@@ -17,7 +17,7 @@ const DashboardRedirect = () => {
         return <Navigate to="/monitoring" replace />;
     }
 
-    return <Navigate to="/status-seleksi" replace />;
+    return <Navigate to="/selection-status" replace />;
 };
 
 export default DashboardRedirect;

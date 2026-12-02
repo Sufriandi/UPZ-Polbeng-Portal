@@ -11,6 +11,7 @@ const Navbar = () => {
     if (
         location.pathname === '/login' ||
         location.pathname === '/dashboard' ||
+        location.pathname.endsWith('/register') ||
         location.pathname.endsWith('/daftar') ||
         location.pathname.includes('/dashboard/')
     ) {
