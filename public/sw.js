@@ -1,12 +1,11 @@
-const CACHE_NAME = 'upz-portal-v1';
+const CACHE_NAME = 'upz-portal-v2';
 const PRECACHE_ASSETS = [
-    '/',
     '/UPZ_polbeng.webp',
     '/favicon.svg',
     '/favicon.ico'
 ];
 
-// Install: Simpan shell aset penting
+// Install: Simpan aset ikon penting tanpa meng-cache HTML index lama
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
@@ -18,7 +17,7 @@ self.addEventListener('install', (event) => {
     self.skipWaiting();
 });
 
-// Activate: Bersihkan cache lama
+// Activate: Bersihkan seluruh cache versi lama (termasuk upz-portal-v1)
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((cacheNames) => {
@@ -34,27 +33,46 @@ self.addEventListener('activate', (event) => {
     self.clients.claim();
 });
 
-// Fetch: Jangan cache API calls, cache static assets
+// Fetch: Hindari cache HTML & bundle JS/CSS usang agar tidak terjadi layar putih setelah build baru
 self.addEventListener('fetch', (event) => {
     const { request } = event;
     const url = new URL(request.url);
 
-    // Abaikan request non-GET atau request ke API
     if (request.method !== 'GET' || url.pathname.startsWith('/api/')) {
         return;
     }
 
-    // Strategi untuk Navigasi Halaman HTML: Network First, Fallback to Cache
+    // Navigasi HTML: selalu ambil dari network agar referensi hash Vite terbaru selalu dipakai
     if (request.mode === 'navigate') {
+        event.respondWith(fetch(request));
+        return;
+    }
+
+    // Aset build Vite (/build/...): Network First agar tidak pernah menyajikan bundle lama
+    if (url.pathname.startsWith('/build/')) {
         event.respondWith(
-            fetch(request).catch(() => {
-                return caches.match('/') || caches.match(request);
-            })
+            fetch(request)
+                .then((networkResponse) => {
+                    const contentType = networkResponse.headers.get('content-type') || '';
+                    if (
+                        networkResponse &&
+                        networkResponse.status === 200 &&
+                        networkResponse.type === 'basic' &&
+                        !contentType.includes('text/html')
+                    ) {
+                        const responseToCache = networkResponse.clone();
+                        caches.open(CACHE_NAME).then((cache) => {
+                            cache.put(request, responseToCache);
+                        });
+                    }
+                    return networkResponse;
+                })
+                .catch(() => caches.match(request))
         );
         return;
     }
 
-    // Strategi untuk Static Assets (JS, CSS, Images, Fonts): Stale-While-Revalidate
+    // Aset statis lain (gambar, ikon, font): Cache Fallback
     event.respondWith(
         caches.match(request).then((cachedResponse) => {
             const fetchPromise = fetch(request).then((networkResponse) => {

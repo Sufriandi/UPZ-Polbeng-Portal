@@ -30,6 +30,71 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
     const overlayRef = useRef(null);
     const snapshotRef = useRef(null);
     const streamRef = useRef(null);
+    const watchIdRef = useRef(null);
+    const watchTimerRef = useRef(null);
+
+    const stopLocationWatch = () => {
+        if (watchIdRef.current !== null && 'geolocation' in navigator) {
+            navigator.geolocation.clearWatch(watchIdRef.current);
+            watchIdRef.current = null;
+        }
+        if (watchTimerRef.current) {
+            clearTimeout(watchTimerRef.current);
+            watchTimerRef.current = null;
+        }
+    };
+
+    const startLocationWatch = () => {
+        stopLocationWatch();
+        if (!('geolocation' in navigator)) {
+            setGeoError('Perangkat Anda tidak mendukung fitur Geolocation GPS.');
+            setGeoLoading(false);
+            return;
+        }
+
+        setGeoLoading(true);
+        setGeoError(null);
+        let bestAccuracy = Infinity;
+        let hasFix = false;
+
+        watchIdRef.current = navigator.geolocation.watchPosition(
+            (pos) => {
+                const acc = typeof pos.coords.accuracy === 'number' ? pos.coords.accuracy : 9999;
+                if (!hasFix || acc <= bestAccuracy || acc <= 25) {
+                    hasFix = true;
+                    bestAccuracy = Math.min(bestAccuracy, acc);
+                    setCurrentCoords({
+                        latitude: pos.coords.latitude,
+                        longitude: pos.coords.longitude,
+                        accuracy: acc,
+                    });
+                    setGeoLoading(false);
+                    setGeoError(null);
+                }
+
+                if (acc <= 15) {
+                    stopLocationWatch();
+                }
+            },
+            (err) => {
+                if (!hasFix) {
+                    if (err && err.code === 1) {
+                        setGeoError('Izin akses lokasi (GPS) ditolak. Aktifkan izin lokasi browser untuk absensi.');
+                    } else {
+                        setGeoError('Lokasi GPS belum dapat dikunci. Aktifkan GPS perangkat lalu klik Perbarui GPS.');
+                    }
+                    setGeoLoading(false);
+                }
+                stopLocationWatch();
+            },
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+        );
+
+        watchTimerRef.current = setTimeout(() => {
+            stopLocationWatch();
+            setGeoLoading(false);
+        }, 12000);
+    };
 
     // Preload model on mount
     useEffect(() => {
@@ -60,36 +125,16 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
             setGeoError(null);
             setFacingMode('user');
 
-            // Geolocation
-            setGeoLoading(true);
-            if ('geolocation' in navigator) {
-                navigator.geolocation.getCurrentPosition(
-                    (pos) => {
-                        setCurrentCoords({
-                            latitude: pos.coords.latitude,
-                            longitude: pos.coords.longitude,
-                            accuracy: pos.coords.accuracy,
-                        });
-                        setGeoLoading(false);
-                    },
-                    (err) => {
-                        setGeoError('Izin akses lokasi (GPS) ditolak atau tidak tersedia. Aktifkan GPS untuk absensi.');
-                        setGeoLoading(false);
-                    },
-                    { enableHighAccuracy: true, timeout: 10000 }
-                );
-            } else {
-                setGeoError('Perangkat Anda tidak mendukung fitur Geolocation GPS.');
-                setGeoLoading(false);
-            }
-
+            startLocationWatch();
             startCamera('user');
         } else {
             stopCamera();
+            stopLocationWatch();
         }
 
         return () => {
             stopCamera();
+            stopLocationWatch();
         };
     }, [isOpen, activity]);
 
@@ -325,19 +370,39 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
     };
 
     const calculateDistanceMeters = (lat1, lon1, lat2, lon2) => {
-        if (!lat1 || !lon1 || !lat2 || !lon2) return null;
+        if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
+        const nLat1 = Number(lat1);
+        const nLon1 = Number(lon1);
+        const nLat2 = Number(lat2);
+        const nLon2 = Number(lon2);
+        if ([nLat1, nLon1, nLat2, nLon2].some((v) => Number.isNaN(v))) return null;
         const R = 6371000;
-        const dLat = ((lat2 - lat1) * Math.PI) / 180;
-        const dLon = ((lon2 - lon1) * Math.PI) / 180;
+        const dLat = ((nLat2 - nLat1) * Math.PI) / 180;
+        const dLon = ((nLon2 - nLon1) * Math.PI) / 180;
         const a =
             Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos((lat1 * Math.PI) / 180) *
-                Math.cos((lat2 * Math.PI) / 180) *
+            Math.cos((nLat1 * Math.PI) / 180) *
+                Math.cos((nLat2 * Math.PI) / 180) *
                 Math.sin(dLon / 2) *
                 Math.sin(dLon / 2);
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return Math.round(R * c);
     };
+
+    const estimatedDistance = currentCoords && activity
+        ? calculateDistanceMeters(
+            currentCoords.latitude,
+            currentCoords.longitude,
+            activity.latitude,
+            activity.longitude
+        )
+        : null;
+    const accuracyMeters = currentCoords && typeof currentCoords.accuracy === 'number'
+        ? Math.round(currentCoords.accuracy)
+        : null;
+    const isWithinRadius = estimatedDistance !== null && activity?.radius_meters
+        ? estimatedDistance <= Number(activity.radius_meters)
+        : null;
 
     useBodyScrollLock(Boolean(isOpen && activity));
 
@@ -430,30 +495,52 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
                     </div>
 
                     {/* Info Geolocation GPS */}
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                        <div className="flex justify-between">
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-slate-700">Posisi GPS Anda:</span>
-                            {geoLoading ? (
-                                <span>Mendeteksi...</span>
-                            ) : currentCoords ? (
-                                <span className="text-green-700 font-bold">
-                                    {currentCoords.latitude.toFixed(5)}, {currentCoords.longitude.toFixed(5)}
-                                </span>
-                            ) : (
-                                <span className="text-red-600">Tidak Terdeteksi</span>
-                            )}
+                            <div className="flex items-center gap-2">
+                                {geoLoading && !currentCoords ? (
+                                    <span className="text-slate-600">Mengunci sinyal GPS...</span>
+                                ) : currentCoords ? (
+                                    <span className="text-emerald-700 font-bold">
+                                        {currentCoords.latitude.toFixed(5)}, {currentCoords.longitude.toFixed(5)}
+                                    </span>
+                                ) : (
+                                    <span className="text-red-700 font-semibold">Tidak Terdeteksi</span>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={startLocationWatch}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                                    title="Perbarui Sinyal GPS"
+                                >
+                                    <RefreshCw className={`w-3 h-3 ${geoLoading ? 'animate-spin' : ''}`} />
+                                    <span>Perbarui GPS</span>
+                                </button>
+                            </div>
                         </div>
-                        {currentCoords && activity && (
+
+                        {accuracyMeters !== null && (
                             <div className="flex justify-between pt-1 border-t border-slate-200 text-[11px]">
-                                <span className="text-slate-500">Jarak ke Acara:</span>
-                                <span className="font-bold text-slate-800">
-                                    ~{calculateDistanceMeters(
-                                        currentCoords.latitude,
-                                        currentCoords.longitude,
-                                        activity.latitude,
-                                        activity.longitude
-                                    )} meter (Maks. jarak: {activity.radius_meters}m)
+                                <span className="text-slate-600">Akurasi GPS:</span>
+                                <span className={`font-bold ${accuracyMeters <= 35 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                                    +/- {accuracyMeters} m {accuracyMeters <= 35 ? '(Baik)' : '(Sedang/Rendah)'}
                                 </span>
+                            </div>
+                        )}
+
+                        {currentCoords && activity && estimatedDistance !== null && (
+                            <div className="flex justify-between pt-1 border-t border-slate-200 text-[11px]">
+                                <span className="text-slate-600">Jarak ke Acara:</span>
+                                <span className={`font-bold ${isWithinRadius === false ? 'text-amber-700' : 'text-emerald-700'}`}>
+                                    ~{estimatedDistance} meter (Maks. jarak: {activity.radius_meters}m)
+                                </span>
+                            </div>
+                        )}
+
+                        {accuracyMeters !== null && accuracyMeters > 40 && (
+                            <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800 leading-snug">
+                                Akurasi GPS masih rendah (+/- {accuracyMeters} m). Tunggu beberapa detik atau klik Perbarui GPS agar posisi tidak meleset dari radius.
                             </div>
                         )}
                     </div>

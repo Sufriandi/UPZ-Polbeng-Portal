@@ -24,5 +24,14 @@
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen">
     <div id="root"></div>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+                regs.forEach(function (reg) {
+                    reg.update().catch(function () {});
+                });
+            });
+        }
+    </script>
 </body>
 </html>

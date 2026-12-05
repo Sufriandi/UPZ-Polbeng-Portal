@@ -22,6 +22,8 @@ const AttendanceLiveCapture = () => {
 
     // Camera & Geolocation States
     const videoRef = useRef(null);
+    const watchIdRef = useRef(null);
+    const watchTimerRef = useRef(null);
     const [stream, setStream] = useState(null);
     const [cameraReady, setCameraReady] = useState(false);
     const [cameraError, setCameraError] = useState(null);
@@ -44,6 +46,7 @@ const AttendanceLiveCapture = () => {
 
         return () => {
             stopCamera();
+            stopLocationWatch();
         };
     }, [activityId]);
 
@@ -97,7 +100,19 @@ const AttendanceLiveCapture = () => {
         }
     };
 
+    const stopLocationWatch = () => {
+        if (watchIdRef.current !== null && navigator.geolocation) {
+            navigator.geolocation.clearWatch(watchIdRef.current);
+            watchIdRef.current = null;
+        }
+        if (watchTimerRef.current) {
+            clearTimeout(watchTimerRef.current);
+            watchTimerRef.current = null;
+        }
+    };
+
     const requestLocation = () => {
+        stopLocationWatch();
         setLocating(true);
         setLocationError(null);
 
@@ -107,22 +122,63 @@ const AttendanceLiveCapture = () => {
             return;
         }
 
-        navigator.geolocation.getCurrentPosition(
+        let bestAccuracy = Infinity;
+        let hasFix = false;
+
+        watchIdRef.current = navigator.geolocation.watchPosition(
             (pos) => {
-                setLocation({
-                    latitude: pos.coords.latitude,
-                    longitude: pos.coords.longitude,
-                    accuracy: pos.coords.accuracy,
-                });
-                setLocating(false);
+                const acc = typeof pos.coords.accuracy === 'number' ? pos.coords.accuracy : 9999;
+                if (!hasFix || acc <= bestAccuracy || acc <= 25) {
+                    hasFix = true;
+                    bestAccuracy = Math.min(bestAccuracy, acc);
+                    setLocation({
+                        latitude: pos.coords.latitude,
+                        longitude: pos.coords.longitude,
+                        accuracy: acc,
+                    });
+                    setLocating(false);
+                    setLocationError(null);
+                }
+
+                if (acc <= 15) {
+                    stopLocationWatch();
+                }
             },
             (err) => {
                 console.error('GPS error:', err);
-                setLocationError('Izin akses lokasi GPS ditolak atau tidak akurat. Harap izinkan akses lokasi.');
-                setLocating(false);
+                if (!hasFix) {
+                    setLocationError('Izin akses lokasi GPS ditolak atau tidak akurat. Harap izinkan akses lokasi.');
+                    setLocating(false);
+                }
+                stopLocationWatch();
             },
             { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
         );
+
+        watchTimerRef.current = setTimeout(() => {
+            stopLocationWatch();
+            setLocating(false);
+        }, 10000);
+    };
+
+    const calculateDistanceMeters = (lat1, lon1, lat2, lon2) => {
+        if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return null;
+        const nLat1 = Number(lat1);
+        const nLon1 = Number(lon1);
+        const nLat2 = Number(lat2);
+        const nLon2 = Number(lon2);
+        if ([nLat1, nLon1, nLat2, nLon2].some((v) => Number.isNaN(v))) return null;
+        const R = 6371000;
+        const dLat = ((nLat2 - nLat1) * Math.PI) / 180;
+        const dLon = ((nLon2 - nLon1) * Math.PI) / 180;
+        const a =
+            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos((nLat1 * Math.PI) / 180) *
+                Math.cos((nLat2 * Math.PI) / 180) *
+                Math.sin(dLon / 2) *
+                Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return Math.round(R * c);
     };
 
     // Live Snapshot dari elemen <video> ke <canvas> (Mencegah upload dari file galeri)
@@ -304,30 +360,63 @@ const AttendanceLiveCapture = () => {
                 </div>
 
                 {/* GPS Location Status Indicator */}
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/60 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2">
-                        <Crosshair className={`w-4 h-4 ${location ? 'text-emerald-600' : 'text-slate-400 animate-spin'}`} />
-                        <div>
-                            {locating ? (
-                                <span className="text-slate-500">Mendeteksi lokasi GPS akurat...</span>
-                            ) : locationError ? (
-                                <span className="text-red-500 font-bold">{locationError}</span>
-                            ) : (
-                                <span className="font-bold text-slate-800">
-                                    GPS Aktif: {location?.latitude.toFixed(6)}, {location?.longitude.toFixed(6)}
-                                </span>
+                {(() => {
+                    const accMeters = location && typeof location.accuracy === 'number' ? Math.round(location.accuracy) : null;
+                    const estDist = location && activity
+                        ? calculateDistanceMeters(location.latitude, location.longitude, activity.latitude, activity.longitude)
+                        : null;
+                    const inRadius = estDist !== null && activity?.radius_meters ? estDist <= Number(activity.radius_meters) : null;
+
+                    return (
+                        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/60 space-y-2 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <Crosshair className={`w-4 h-4 ${location ? 'text-emerald-600' : 'text-slate-400 animate-spin'}`} />
+                                    <div>
+                                        {locating && !location ? (
+                                            <span className="text-slate-600">Mendeteksi lokasi GPS akurat...</span>
+                                        ) : locationError ? (
+                                            <span className="text-red-700 font-bold">{locationError}</span>
+                                        ) : (
+                                            <span className="font-bold text-slate-800">
+                                                GPS Aktif: {location?.latitude.toFixed(6)}, {location?.longitude.toFixed(6)}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onClick={requestLocation}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                                    title="Perbarui GPS"
+                                >
+                                    <RefreshCw className={`w-3.5 h-3.5 ${locating ? 'animate-spin' : ''}`} />
+                                    <span>Perbarui GPS</span>
+                                </button>
+                            </div>
+
+                            {location && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/80 text-[11px]">
+                                    <span className={`font-bold ${accMeters !== null && accMeters <= 35 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                                        Akurasi: +/- {accMeters ?? '-'} m
+                                    </span>
+                                    {estDist !== null && (
+                                        <span className={`font-bold ${inRadius === false ? 'text-amber-700' : 'text-emerald-700'}`}>
+                                            Estimasi jarak: ~{estDist}m (Maks. {activity?.radius_meters}m)
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+
+                            {accMeters !== null && accMeters > 40 && (
+                                <div className="p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 leading-snug">
+                                    Akurasi GPS masih rendah (+/- {accMeters} m). Tunggu beberapa detik atau klik Perbarui GPS agar posisi tidak meleset dari zona presensi.
+                                </div>
                             )}
                         </div>
-                    </div>
-
-                    <button
-                        onClick={requestLocation}
-                        className="p-1 text-slate-400 hover:text-slate-700"
-                        title="Perbarui GPS"
-                    >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                    </button>
-                </div>
+                    );
+                })()}
 
                 {/* Camera Capture Actions */}
                 <div className="pt-2 flex items-center justify-center gap-4">
