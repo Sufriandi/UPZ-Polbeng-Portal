@@ -15,7 +15,7 @@ class InternalApiKeyMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $expectedKey = env('INTERNAL_API_SECRET');
+        $expectedKey = config('services.internal_api.secret');
 
         if (empty($expectedKey)) {
             return response()->json([

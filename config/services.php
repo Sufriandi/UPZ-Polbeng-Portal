@@ -40,4 +40,8 @@ return [
         'key' => env('SUPABASE_KEY'),
     ],
 
+    'internal_api' => [
+        'secret' => env('INTERNAL_API_SECRET'),
+    ],
+
 ];

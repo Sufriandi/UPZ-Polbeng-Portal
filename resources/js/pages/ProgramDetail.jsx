@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 import {
     AlertTriangle,
     ArrowLeft,
@@ -122,12 +123,12 @@ const ProgramDetail = () => {
                             {/* Content */}
                             <div className="prose-custom border-t border-gray-100 pt-6">
                                 <h4>Deskripsi Program</h4>
-                                <div className="mb-5" dangerouslySetInnerHTML={{ __html: program.deskripsi || '<p>Tidak ada deskripsi rinci.</p>' }}></div>
+                                <div className="mb-5" dangerouslySetInnerHTML={{ __html: sanitizeHtml(program.deskripsi || '<p>Tidak ada deskripsi rinci.</p>') }}></div>
 
                                 {program.ketentuan_umum && (
                                     <div className="border-t border-gray-100 pt-6 mt-4">
                                         <h4>Ketentuan Umum</h4>
-                                        <div dangerouslySetInnerHTML={{ __html: program.ketentuan_umum }}></div>
+                                        <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(program.ketentuan_umum) }}></div>
                                     </div>
                                 )}
                                 

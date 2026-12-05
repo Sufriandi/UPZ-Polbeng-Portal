@@ -9,11 +9,14 @@ use Symfony\Component\HttpFoundation\Response;
 class SanitizeInput
 {
     /**
-     * Fields that should NOT be modified.
+     * Fields that should NOT be modified (e.g., passwords and live camera base64 payloads).
      */
     protected array $except = [
         'password',
         'password_confirmation',
+        'current_password',
+        'new_password',
+        'photo_base64',
     ];
 
     /**
@@ -56,13 +59,17 @@ class SanitizeInput
     /**
      * Clean individual string:
      * - Strip null bytes (anti-SQLi / path traversal)
-     * - Strip dangerous script tags (anti-XSS)
+     * - Strip dangerous active HTML tags, inline on* handlers, and pseudo-protocols (anti-XSS)
      */
     protected function cleanString(string $value): string
     {
         $value = str_replace(chr(0), '', $value);
-        $value = preg_replace('/<\s*script\b[^>]*>(.*?)<\s*\/\s*script\s*>/is', '', $value);
-        $value = preg_replace('/javascript\s*:/i', '', $value);
+
+        $value = preg_replace('/<\s*(script|iframe|object)\b[^>]*>.*?<\s*\/\s*\1\s*>/is', '', $value);
+        $value = preg_replace('/<\s*\/?\s*(script|iframe|object|embed|form|meta|base)\b[^>]*>/is', '', $value);
+        $value = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/is', '', $value);
+        $value = preg_replace('/(?:javascript|vbscript)\s*:/i', '', $value);
+        $value = preg_replace('/data\s*:\s*text\/html/i', '', $value);
 
         return trim($value);
     }
