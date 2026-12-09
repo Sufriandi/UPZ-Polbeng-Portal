@@ -52,9 +52,12 @@ class DocumentDownloadController extends Controller
         if (Storage::disk('public')->exists($clean)) {
             $fullPath = Storage::disk('public')->path($clean);
         } else {
-            $backendPath = base_path('../backend/storage/app/public/' . $clean);
-            if (is_file($backendPath)) {
-                $fullPath = $backendPath;
+            foreach (['../backend/storage/app/public/', '../UPZ-Polbeng/storage/app/public/'] as $prefix) {
+                $candidate = base_path($prefix . $clean);
+                if (is_file($candidate)) {
+                    $fullPath = $candidate;
+                    break;
+                }
             }
         }
 
@@ -68,8 +71,12 @@ class DocumentDownloadController extends Controller
         $realPath = realpath($fullPath);
         $allowedPortal = realpath(storage_path('app/public'));
         $allowedBackend = realpath(base_path('../backend/storage/app/public'));
+        $allowedCpanelBackend = realpath(base_path('../UPZ-Polbeng/storage/app/public'));
         $isInsidePortal = $realPath && $allowedPortal && str_starts_with($realPath, $allowedPortal . DIRECTORY_SEPARATOR);
-        $isInsideBackend = $realPath && $allowedBackend && str_starts_with($realPath, $allowedBackend . DIRECTORY_SEPARATOR);
+        $isInsideBackend = $realPath && (
+            ($allowedBackend && str_starts_with($realPath, $allowedBackend . DIRECTORY_SEPARATOR))
+            || ($allowedCpanelBackend && str_starts_with($realPath, $allowedCpanelBackend . DIRECTORY_SEPARATOR))
+        );
 
         if (!$realPath || (!$isInsidePortal && !$isInsideBackend)) {
             return response()->json([

@@ -47,8 +47,13 @@ class AuthController extends Controller
             return true;
         }
 
-        $backendStoragePath = base_path('../backend/storage/app/public/' . $clean);
-        return is_file($backendStoragePath);
+        foreach (['../backend/storage/app/public/', '../UPZ-Polbeng/storage/app/public/'] as $prefix) {
+            if (is_file(base_path($prefix . $clean))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isProfileComplete(Pendaftar $pendaftar): bool
