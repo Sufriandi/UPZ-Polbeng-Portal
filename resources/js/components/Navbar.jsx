@@ -25,14 +25,14 @@ const Navbar = () => {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex justify-between h-16">
                     <div className="flex items-center">
-                        <Link to="/" className="flex items-center gap-2 group">
+                        <a href="https://upzpolbeng.org" className="flex items-center gap-2 group">
                             <div className="w-8 h-8 rounded-lg overflow-hidden bg-white border border-gray-100 flex items-center justify-center p-0.5 group-hover:scale-105 transition-transform">
                                 <img src="/UPZ_polbeng.webp" alt="UPZ Logo" className="w-full h-full object-contain" />
                             </div>
                             <span className="font-bold text-gray-900 tracking-tight hidden sm:block">
                                 UPZ <span className="text-[#3B996D]">Polbeng</span>
                             </span>
-                        </Link>
+                        </a>
                         <div className="hidden sm:ml-8 sm:flex sm:space-x-8">
                             <Link
                                 to="/"
