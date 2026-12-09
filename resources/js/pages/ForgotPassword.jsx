@@ -13,6 +13,16 @@ const ForgotPassword = () => {
         e.preventDefault();
         setError('');
         setSuccessMsg('');
+
+        if (!email.trim()) {
+            setError('Alamat email wajib diisi.');
+            return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+            setError('Format alamat email tidak valid.');
+            return;
+        }
+
         setLoading(true);
 
         try {
@@ -136,7 +146,7 @@ const ForgotPassword = () => {
                             </div>
                         </div>
                     ) : (
-                        <form onSubmit={handleSubmit} className="space-y-4">
+                        <form onSubmit={handleSubmit} noValidate className="space-y-4">
                             <div>
                                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                                     Alamat Email Terdaftar
@@ -145,12 +155,11 @@ const ForgotPassword = () => {
                                     <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                                     <input
                                         type="email"
-                                        required
                                         autoComplete="email"
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
                                         className="w-full pl-10 pr-4 py-3 text-sm text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1a5c3e] focus:bg-white focus:border-transparent transition"
-                                        placeholder="nama@polbeng.ac.id"
+                                        placeholder="Masukkan alamat email"
                                     />
                                 </div>
                             </div>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Public;
 use App\Http\Controllers\Controller;
 use App\Models\Pendaftar;
 use App\Models\Pendaftaran;
+use App\Models\PenerimaBeasiswa;
 use App\Models\ProfilPendaftar;
 use App\Models\ProgramPendaftaran;
 use App\Models\StudentBankAccount;
@@ -66,12 +67,91 @@ class AuthController extends Controller
         return (bool) $pendaftar->pendaftaran || $this->isProfileComplete($pendaftar);
     }
 
-    private function computeLifecycle(Pendaftar $pendaftar): array
+    private function resolveScheduleVisibility(Pendaftar $pendaftar): array
     {
+        $now = Carbon::now('Asia/Jakarta');
+        $program = $pendaftar->program;
+        $pendaftaran = $pendaftar->pendaftaran;
+        $rawStatus = $pendaftaran ? (string) $pendaftaran->status : 'Belum Submit';
+
+        $isFinalPassed = in_array($rawStatus, ['Lulus/Diterima', 'Lulus', 'Lulus Final', 'Lolos'], true);
+        $isAnyRejected = in_array($rawStatus, ['Ditolak', 'Tidak Lolos', 'Tidak Lulus', 'Gugur'], true);
+
+        $hasInterviewScores = $pendaftaran
+            ? DB::table('penilaians')->where('pendaftaran_id', $pendaftaran->id)->exists()
+            : false;
+        $adminNoteLower = strtolower((string) $pendaftaran?->catatan_admin);
+
+        $isFinalRejected = $isAnyRejected && (
+            $pendaftaran?->decided_at !== null
+            || $pendaftaran?->decided_by !== null
+            || !empty($pendaftaran?->catatan_wawancara)
+            || $hasInterviewScores
+            || str_contains($adminNoteLower, 'wawancara')
+            || str_contains($adminNoteLower, 'pleno')
+        );
+        $isBerkasRejected = $isAnyRejected && !$isFinalRejected;
+
+        $screeningReleaseAt = $program?->getScreeningReleaseDateTime();
+        $isScreeningReleased = !$screeningReleaseAt || $now->greaterThanOrEqualTo($screeningReleaseAt);
+
+        $announcementAt = $program?->getAnnouncementDateTime();
+        $isAnnouncementReached = !$announcementAt || $now->greaterThanOrEqualTo($announcementAt);
+        $countdownStartAt = $announcementAt ? $announcementAt->copy()->subHour() : null;
+        $isCountdownWindow = (bool) ($announcementAt && $now->greaterThanOrEqualTo($countdownStartAt) && $now->lessThan($announcementAt));
+
+        $effectiveStatus = $rawStatus;
+        $hideAdminNote = false;
+        $maskFinalPayload = false;
+
+        if ($rawStatus === 'Revisi') {
+            // Status Revisi wajib tampil seketika agar peserta dapat segera memperbaiki berkas.
+            $effectiveStatus = 'Revisi';
+        } elseif ($rawStatus === 'Ditinjau') {
+            $effectiveStatus = 'Menunggu';
+        } elseif ($rawStatus === 'Lulus Seleksi Berkas' || $isBerkasRejected) {
+            if (!$isScreeningReleased) {
+                $effectiveStatus = 'Menunggu';
+                $hideAdminNote = true;
+            }
+        } elseif ($isFinalPassed || $isFinalRejected) {
+            if (!$isAnnouncementReached) {
+                $maskFinalPayload = true;
+                $hideAdminNote = true;
+                $effectiveStatus = $isScreeningReleased ? 'Lulus Seleksi Berkas' : 'Menunggu';
+            }
+        }
+
+        $isEligibleForAnnouncementModal = $pendaftaran !== null
+            && $announcementAt !== null
+            && ($isFinalPassed || $isFinalRejected || $rawStatus === 'Lulus Seleksi Berkas');
+
+        return [
+            'now' => $now,
+            'raw_status' => $rawStatus,
+            'effective_status' => $effectiveStatus,
+            'hide_admin_note' => $hideAdminNote,
+            'mask_final_payload' => $maskFinalPayload,
+            'screening_release_at' => $screeningReleaseAt,
+            'is_screening_released' => $isScreeningReleased,
+            'announcement_at' => $announcementAt,
+            'countdown_start_at' => $countdownStartAt,
+            'is_countdown_window' => $isCountdownWindow,
+            'is_announcement_reached' => $isAnnouncementReached,
+            'is_eligible_for_announcement_modal' => $isEligibleForAnnouncementModal,
+            'has_final_decision' => $isFinalPassed || $isFinalRejected,
+            'is_status_held_until_screening' => ($rawStatus === 'Lulus Seleksi Berkas' || $isBerkasRejected) && !$isScreeningReleased,
+            'is_status_held_until_announcement' => ($isFinalPassed || $isFinalRejected) && !$isAnnouncementReached,
+        ];
+    }
+
+    private function computeLifecycle(Pendaftar $pendaftar, ?array $visibility = null): array
+    {
+        $visibility ??= $this->resolveScheduleVisibility($pendaftar);
         $program = $pendaftar->program;
         $pendaftaran = $pendaftar->pendaftaran;
         $penerima = $pendaftar->penerimaBeasiswa;
-        $status = $pendaftaran ? $pendaftaran->status : 'Belum Submit';
+        $status = $visibility['effective_status'];
 
         $tahapPendaftaran = $program?->tahap_pendaftaran;
         $deadlineDate = $tahapPendaftaran?->tanggal_selesai?->format('Y-m-d');
@@ -80,10 +160,14 @@ class AuthController extends Controller
         $isRegOpen = $program ? $program->isRegistrationOpen() : false;
         $isDeadlineMissed = !$pendaftaran && $program && ($program->isDeadlinePassed() || $program->isPurnaProgram());
         $isPurna = ($program ? $program->isPurnaProgram() : false)
-            || ($penerima && in_array($penerima->status_beasiswa, ['Selesai', 'Dicabut']));
-        $isRejected = in_array($status, ['Ditolak', 'Tidak Lolos', 'Tidak Lulus', 'Gugur']);
+            || (!$visibility['mask_final_payload'] && $penerima && in_array($penerima->status_beasiswa, ['Selesai', 'Dicabut']));
+        $isRejected = in_array($status, ['Ditolak', 'Tidak Lolos', 'Tidak Lulus', 'Gugur'], true);
 
         $canReapply = $isRejected || $isPurna || !$pendaftaran;
+
+        $screeningReleaseAt = $visibility['screening_release_at'];
+        $announcementAt = $visibility['announcement_at'];
+        $countdownStartAt = $visibility['countdown_start_at'];
 
         return [
             'is_registration_open' => $isRegOpen,
@@ -93,6 +177,19 @@ class AuthController extends Controller
             'is_purna' => $isPurna,
             'is_rejected' => $isRejected,
             'can_reapply' => $canReapply,
+            'server_now' => $visibility['now']->toIso8601String(),
+            'screening_release_at' => $screeningReleaseAt?->toIso8601String(),
+            'screening_release_label' => $screeningReleaseAt?->translatedFormat('d F Y'),
+            'is_screening_released' => $visibility['is_screening_released'],
+            'announcement_at' => $announcementAt?->toIso8601String(),
+            'announcement_label' => $announcementAt ? $announcementAt->translatedFormat('d F Y') . ', pukul ' . $announcementAt->format('H:i') . ' WIB' : null,
+            'countdown_start_at' => $countdownStartAt?->toIso8601String(),
+            'is_countdown_window' => $visibility['is_countdown_window'],
+            'is_announcement_reached' => $visibility['is_announcement_reached'],
+            'is_eligible_for_announcement_modal' => $visibility['is_eligible_for_announcement_modal'],
+            'has_final_decision' => $visibility['has_final_decision'],
+            'is_status_held_until_screening' => $visibility['is_status_held_until_screening'],
+            'is_status_held_until_announcement' => $visibility['is_status_held_until_announcement'],
         ];
     }
 
@@ -112,10 +209,7 @@ class AuthController extends Controller
 
         $program = ProgramPendaftaran::with('tahapan')
             ->where('slug', $slug)
-            ->where('status_publikasi', 'published')
-            ->where(function ($q) {
-                $q->where('is_archived', false)->orWhereNull('is_archived');
-            })
+            ->aktifKatalog()
             ->firstOrFail();
 
         if (!$program->isRegistrationOpen()) {
@@ -206,10 +300,7 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         $programs = ProgramPendaftaran::with('tahapan')
-            ->where('status_publikasi', 'published')
-            ->where(function ($q) {
-                $q->where('is_archived', false)->orWhereNull('is_archived');
-            })
+            ->aktifKatalog()
             ->get();
 
         $openProgram = $programs->first(fn ($prog) => $prog->isRegistrationOpen());
@@ -235,10 +326,7 @@ class AuthController extends Controller
 
         $targetProgram = ProgramPendaftaran::with('tahapan')
             ->where('slug', $slug)
-            ->where('status_publikasi', 'published')
-            ->where(function ($q) {
-                $q->where('is_archived', false)->orWhereNull('is_archived');
-            })
+            ->aktifKatalog()
             ->firstOrFail();
 
         if (!$targetProgram->isRegistrationOpen()) {
@@ -252,6 +340,19 @@ class AuthController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Akun Anda saat ini sudah terdaftar pada program beasiswa tersebut.',
+            ], 422);
+        }
+
+        $hasActiveScholarshipAnywhere = PenerimaBeasiswa::whereHas('pendaftar', function ($q) use ($current) {
+                $q->where('email', $current->email);
+            })
+            ->whereIn('status_beasiswa', ['Aktif', 'Ditangguhkan'])
+            ->exists();
+
+        if ($hasActiveScholarshipAnywhere) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda masih tercatat sebagai penerima beasiswa aktif atau sedang dalam evaluasi penangguhan pada program lain.',
             ], 422);
         }
 
@@ -437,14 +538,34 @@ class AuthController extends Controller
 
         $pendaftaran = $pendaftar->pendaftaran;
         $penerima = $pendaftar->penerimaBeasiswa;
-        $status = $pendaftaran ? $pendaftaran->status : 'Belum Submit';
+        $visibility = $this->resolveScheduleVisibility($pendaftar);
+        $status = $visibility['effective_status'];
 
-        $isLulus = in_array($status, ['Lulus/Diterima', 'Lulus', 'Lulus Final', 'Lolos']);
+        $isLulus = !$visibility['mask_final_payload']
+            && in_array($status, ['Lulus/Diterima', 'Lulus', 'Lulus Final', 'Lolos'], true);
 
-        $skPath = $penerima?->file_sk ?: $pendaftaran?->file_sk;
-        $hasSkFile = $this->skFileExists($skPath);
+        $skPath = $visibility['mask_final_payload'] ? null : ($penerima?->file_sk ?: $pendaftaran?->file_sk);
+        $hasSkFile = $visibility['mask_final_payload'] ? false : $this->skFileExists($skPath);
 
-        $lifecycle = $this->computeLifecycle($pendaftar);
+        $pendaftaranPayload = $pendaftaran ? clone $pendaftaran : null;
+        if ($pendaftaranPayload) {
+            $pendaftaranPayload->status = $status;
+            if ($visibility['hide_admin_note']) {
+                $pendaftaranPayload->catatan_admin = null;
+            }
+            if ($visibility['mask_final_payload']) {
+                $pendaftaranPayload->catatan_wawancara = null;
+                $pendaftaranPayload->no_sk = null;
+                $pendaftaranPayload->tanggal_sk = null;
+                $pendaftaranPayload->file_sk = null;
+            }
+            $pendaftar->setRelation('pendaftaran', $pendaftaranPayload);
+        }
+        if ($visibility['mask_final_payload']) {
+            $pendaftar->setRelation('penerimaBeasiswa', null);
+        }
+
+        $lifecycle = $this->computeLifecycle($pendaftar, $visibility);
         $isProfileComplete = $this->isProfileComplete($pendaftar);
         $isIdentityLocked = $this->isIdentityLocked($pendaftar);
 
@@ -458,7 +579,6 @@ class AuthController extends Controller
             'issued_date_label' => $wl->issued_date?->translatedFormat('d F Y'),
             'status' => $wl->status,
             'delivered_at' => $wl->delivered_at?->toIso8601String(),
-            'delivered_by' => $wl->delivered_by,
             'delivery_method' => $wl->delivery_method,
             'notes' => $wl->notes,
         ])->values();
@@ -469,8 +589,8 @@ class AuthController extends Controller
                 'pendaftar' => $pendaftar,
                 'profil' => $pendaftar->profil,
                 'program' => $pendaftar->program,
-                'pendaftaran' => $pendaftaran,
-                'penerima_beasiswa' => $penerima ? [
+                'pendaftaran' => $pendaftaranPayload,
+                'penerima_beasiswa' => $visibility['mask_final_payload'] ? null : ($penerima ? [
                     'id' => $penerima->id,
                     'status_beasiswa' => $penerima->status_beasiswa,
                     'durasi_semester' => $penerima->durasi_semester,
@@ -485,7 +605,7 @@ class AuthController extends Controller
                     'no_sk' => $pendaftaran?->no_sk,
                     'tanggal_sk' => $pendaftaran?->tanggal_sk?->translatedFormat('d F Y'),
                     'has_sk_file' => $hasSkFile,
-                ] : null),
+                ] : null)),
                 'warning_letters' => $warningLetters,
                 'program_lifecycle' => $lifecycle,
                 'is_lulus' => $isLulus,
@@ -625,7 +745,7 @@ class AuthController extends Controller
                 ]
             );
 
-            $baseUrl = rtrim($request->getSchemeAndHttpHost() ?: config('app.url', 'http://localhost:8001'), '/');
+            $baseUrl = rtrim((string) config('app.url', 'http://localhost:8001'), '/');
             $resetUrl = $baseUrl . '/reset-password?token=' . urlencode($plainToken) . '&email=' . urlencode($cleanEmail);
 
             try {

@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -49,8 +50,9 @@ const AppLayout = ({ children }) => {
 const App = () => {
     return (
         <AuthProvider>
-            <BrowserRouter>
-                <Routes>
+            <ToastProvider>
+                <BrowserRouter>
+                    <Routes>
                     {/* Public Catalog Routes */}
                     <Route
                         path="/"
@@ -140,13 +142,26 @@ const App = () => {
                         <Route path="/portal/profil" element={<Navigate to="/profile" replace />} />
                     </Route>
 
-                    {/* Catch all fallback */}
+                {/* Catch all fallback */}
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
             </BrowserRouter>
+            </ToastProvider>
         </AuthProvider>
     );
 };
+
+// Capture global PWA install prompt early before React mounts
+window.__upzDeferredInstallPrompt = window.__upzDeferredInstallPrompt || null;
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    window.__upzDeferredInstallPrompt = e;
+    window.dispatchEvent(new Event('upz:pwa-prompt-ready'));
+});
+window.addEventListener('appinstalled', () => {
+    window.__upzDeferredInstallPrompt = null;
+    window.dispatchEvent(new Event('upz:pwa-installed'));
+});
 
 const root = document.getElementById('root');
 if (root) {

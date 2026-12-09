@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Public;
 use App\Http\Controllers\Controller;
 use App\Models\StudentAnnouncement;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class AnnouncementController extends Controller
 {
@@ -42,9 +43,32 @@ class AnnouncementController extends Controller
             });
     }
 
+    private function resolveAttachmentFullPath(?string $relativePath): ?string
+    {
+        if (!$relativePath) {
+            return null;
+        }
+
+        $clean = ltrim(str_replace('\\', '/', $relativePath), '/');
+        if ($clean === '' || str_contains($clean, '..')) {
+            return null;
+        }
+
+        if (Storage::disk('public')->exists($clean)) {
+            return Storage::disk('public')->path($clean);
+        }
+
+        $backendPath = base_path('../backend/storage/app/public/' . $clean);
+        return is_file($backendPath) ? $backendPath : null;
+    }
+
     private function formatAnnouncement(StudentAnnouncement $item): array
     {
         $refDate = $item->published_at ?? $item->created_at;
+        $fullAttachment = $this->resolveAttachmentFullPath($item->attachment_path);
+        $cleanRel = $item->attachment_path ? ltrim(str_replace('\\', '/', (string) $item->attachment_path), '/') : null;
+        $ext = $cleanRel ? strtolower(pathinfo($cleanRel, PATHINFO_EXTENSION)) : '';
+        $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true);
 
         return [
             'id' => $item->id,
@@ -59,6 +83,9 @@ class AnnouncementController extends Controller
             'published_label' => $refDate
                 ? $refDate->locale('id')->translatedFormat('d M Y, H:i') . ' WIB'
                 : null,
+            'attachment_url' => ($fullAttachment && $cleanRel) ? '/storage/' . $cleanRel : null,
+            'attachment_name' => $item->attachment_name ?: ($cleanRel ? basename($cleanRel) : null),
+            'attachment_is_image' => $fullAttachment ? $isImage : false,
         ];
     }
 
@@ -109,5 +136,31 @@ class AnnouncementController extends Controller
             'success' => true,
             'data' => $this->formatAnnouncement($item),
         ]);
+    }
+
+    /**
+     * Sajikan lampiran gambar atau berkas pengumuman melalui URL /storage/pengumuman-portal/{filename}.
+     */
+    public function storageFile(Request $request, string $filename)
+    {
+        $safe = basename($filename);
+        if ($safe !== $filename || !preg_match('/^[A-Za-z0-9._-]+$/', $safe)) {
+            abort(404);
+        }
+
+        $relPath = 'pengumuman-portal/' . $safe;
+        $fullPath = $this->resolveAttachmentFullPath($relPath);
+        if (!$fullPath || !is_file($fullPath)) {
+            abort(404, 'Lampiran tidak ditemukan.');
+        }
+
+        $announcement = StudentAnnouncement::where('attachment_path', $relPath)->first(['attachment_name']);
+        $downloadName = $announcement?->attachment_name ?: $safe;
+
+        if ($request->boolean('download')) {
+            return response()->download($fullPath, $downloadName);
+        }
+
+        return response()->file($fullPath);
     }
 }

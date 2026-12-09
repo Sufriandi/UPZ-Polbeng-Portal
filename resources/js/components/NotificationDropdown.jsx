@@ -16,12 +16,21 @@ import {
     Megaphone
 } from 'lucide-react';
 
-const NotificationDropdown = () => {
+const NotificationDropdown = ({ suppressToast = false }) => {
     const [notifications, setNotifications] = useState([]);
     const [unreadCount, setUnreadCount] = useState(0);
     const [isOpen, setIsOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [toasts, setToasts] = useState([]);
+    const suppressToastRef = useRef(suppressToast);
+
+    useEffect(() => {
+        suppressToastRef.current = suppressToast;
+        if (suppressToast) {
+            setToasts([]);
+            setIsOpen(false);
+        }
+    }, [suppressToast]);
     const [isMobile, setIsMobile] = useState(() =>
         typeof window !== 'undefined' ? window.matchMedia('(max-width: 639px)').matches : false
     );
@@ -104,34 +113,34 @@ const NotificationDropdown = () => {
     };
 
     const triggerNewNotificationAlert = (item) => {
-        // 1. Bunyikan audio chime
-        playNotificationChime();
+        // 1. Jangan tampilkan bunyi, toast, atau popup desktop saat modal pengumuman/countdown aktif
+        if (!suppressToastRef.current) {
+            playNotificationChime();
 
-        // 2. Munculkan in-app floating toast
-        setToasts((prev) => [
-            {
-                ...item,
-                toastId: Date.now() + Math.random(),
-            },
-            ...prev.slice(0, 2), // maks 3 toast bersamaan
-        ]);
+            setToasts((prev) => [
+                {
+                    ...item,
+                    toastId: Date.now() + Math.random(),
+                },
+                ...prev.slice(0, 2), // maks 3 toast bersamaan
+            ]);
 
-        // 3. Picu browser desktop notification jika diizinkan
-        if ('Notification' in window && Notification.permission === 'granted') {
-            try {
-                const nativeNotif = new Notification(item.title, {
-                    body: item.message,
-                    icon: '/UPZ_polbeng.webp',
-                });
-                nativeNotif.onclick = () => {
-                    window.focus();
-                    const target = resolveActionUrl(item);
-                    if (target) {
-                        navigate(target);
-                    }
-                };
-            } catch (e) {
-                // Ignore
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    const nativeNotif = new Notification(item.title, {
+                        body: item.message,
+                        icon: '/UPZ_polbeng.webp',
+                    });
+                    nativeNotif.onclick = () => {
+                        window.focus();
+                        const target = resolveActionUrl(item);
+                        if (target) {
+                            navigate(target);
+                        }
+                    };
+                } catch (e) {
+                    // Ignore
+                }
             }
         }
 
@@ -306,6 +315,7 @@ const NotificationDropdown = () => {
     return (
         <>
             {/* FLOATING TOAST NOTIFICATION STACK (REAL-TIME ALERT) */}
+            {!suppressToast && toasts.length > 0 && (
             <div className="fixed top-4 right-4 z-[9999] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-32px)] sm:w-96 pointer-events-none">
                 {toasts.map((toast) => (
                     <div
@@ -351,6 +361,7 @@ const NotificationDropdown = () => {
                     </div>
                 ))}
             </div>
+            )}
 
             {/* BELL BUTTON & DROPDOWN PANEL */}
             <div className="relative" ref={dropdownRef}>

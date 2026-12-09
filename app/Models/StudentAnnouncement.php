@@ -16,6 +16,8 @@ class StudentAnnouncement extends Model
         'title',
         'slug',
         'content',
+        'attachment_path',
+        'attachment_name',
         'category',
         'target_audience',
         'program_id',

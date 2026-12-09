@@ -203,13 +203,24 @@ const StatusSeleksi = () => {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-gray-100">
                         <span className="text-sm font-extrabold text-gray-900">
                             Status Saat Ini:{' '}
-                            <span className="text-[#1D6B48]">
-                                {isSubmitted ? (isLulusBerkas ? 'Lulus Seleksi Berkas (Tahap Wawancara / Pleno)' : status) : 'Belum Mengunggah Berkas'}
+                            <span className={isRevisi ? 'text-rose-600' : 'text-[#1D6B48]'}>
+                                {isSubmitted
+                                    ? isLulusBerkas
+                                        ? 'Lulus Seleksi Berkas (Tahap Wawancara)'
+                                        : isRevisi
+                                        ? 'Perlu Revisi'
+                                        : status
+                                    : 'Belum Mengunggah Berkas'}
                             </span>
                         </span>
                         {programLifecycle?.registration_deadline_label && !isSubmitted && (
                             <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg">
                                 Batas Unggah: {programLifecycle.registration_deadline_label}
+                            </span>
+                        )}
+                        {isLulusBerkas && programLifecycle?.announcement_label && (
+                            <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                                Pengumuman: {programLifecycle.announcement_label}
                             </span>
                         )}
                     </div>
@@ -248,10 +259,10 @@ const StatusSeleksi = () => {
                         <div className="p-3 sm:p-4 rounded-xl border bg-gray-50 border-gray-200">
                             <p className="font-bold text-gray-800 flex items-center gap-1.5">
                                 <span className="w-4 h-4 rounded-full bg-gray-300 text-white text-[10px] flex items-center justify-center flex-shrink-0">3</span>
-                                Penetapan Kelulusan
+                                Pengumuman Hasil Seleksi
                             </p>
                             <p className="text-[11px] sm:text-xs text-gray-500 mt-1">
-                                Keputusan akhir sidang pleno & penerbitan SK penetapan penerima.
+                                Pengumuman status hasil seleksi secara serentak sesuai jadwal yang ditetapkan.
                             </p>
                         </div>
                     </div>
@@ -275,16 +286,18 @@ const StatusSeleksi = () => {
                         <p className="font-bold text-gray-900 mt-0.5 text-xs sm:text-sm">{pendaftar.nama}</p>
                     </div>
                     <div>
-                        <p className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider">NIM / Program Studi</p>
-                        <p className="font-bold text-gray-900 mt-0.5 text-xs sm:text-sm">
-                            {profil?.nim || '-'} {profil?.program_studi ? `• ${profil.program_studi}` : ''}
-                        </p>
+                        <p className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider">NIM</p>
+                        <p className="font-bold text-gray-900 mt-0.5 text-xs sm:text-sm">{profil?.nim || '-'}</p>
+                    </div>
+                    <div>
+                        <p className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider">Program Studi</p>
+                        <p className="font-bold text-gray-900 mt-0.5 text-xs sm:text-sm">{profil?.program_studi || '-'}</p>
                     </div>
                     <div>
                         <p className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider">Nomor HP / WhatsApp</p>
                         <p className="font-bold text-gray-900 mt-0.5 text-xs sm:text-sm">{pendaftar.no_hp || '-'}</p>
                     </div>
-                    <div className="sm:col-span-2 lg:col-span-3">
+                    <div className="sm:col-span-2">
                         <p className="text-[10px] sm:text-[11px] font-bold text-gray-400 uppercase tracking-wider">Alamat Email</p>
                         <p className="font-bold text-gray-900 mt-0.5 text-xs sm:text-sm break-all">{pendaftar.email}</p>
                     </div>
@@ -315,10 +328,17 @@ const StatusSeleksi = () => {
                                         {dok.nama_dokumen} {dok.wajib && <span className="text-red-500">*</span>}
                                     </span>
                                     {uploadedDok ? (
-                                        <span className="text-[10px] sm:text-[11px] font-bold text-green-600 flex items-center gap-1 flex-shrink-0">
-                                            <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                                            {uploadedDok.status_dokumen === 'Sesuai' ? 'Sesuai' : uploadedDok.status_dokumen === 'Perlu Revisi' ? 'Revisi' : 'Terunggah'}
-                                        </span>
+                                        uploadedDok.status_dokumen === 'Perlu Revisi' ? (
+                                            <span className="text-[10px] sm:text-[11px] font-bold text-rose-600 flex items-center gap-1 flex-shrink-0">
+                                                <AlertTriangle className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                                                Perlu Revisi
+                                            </span>
+                                        ) : (
+                                            <span className="text-[10px] sm:text-[11px] font-bold text-green-600 flex items-center gap-1 flex-shrink-0">
+                                                <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                                                {uploadedDok.status_dokumen === 'Sesuai' ? 'Sesuai' : 'Terunggah'}
+                                            </span>
+                                        )
                                     ) : (
                                         <span className="text-[10px] sm:text-[11px] font-medium text-amber-600 flex-shrink-0">Belum</span>
                                     )}

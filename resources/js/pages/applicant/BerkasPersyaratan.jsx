@@ -1,29 +1,40 @@
 import React, { useState } from 'react';
 import { Navigate, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import api from '../../services/api';
 import {
     FileText,
     Eye,
-    CheckCircle2,
     AlertCircle,
     CalendarOff,
     Compass,
-    UserCheck
+    UserCheck,
+    ShieldCheck,
+    X,
+    Send
 } from 'lucide-react';
+
+const formatFileSize = (bytes) => {
+    if (!bytes && bytes !== 0) return '';
+    if (bytes < 1024 * 1024) {
+        return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
 
 const BerkasPersyaratan = () => {
     const { pendaftar, program, pendaftaran, programLifecycle, isLulus, isProfileComplete, fetchUser } = useAuth();
+    const { showToast } = useToast();
     const navigate = useNavigate();
 
     const [docsToUpload, setDocsToUpload] = useState({});
     const [submittingApp, setSubmittingApp] = useState(false);
-    const [appMsg, setAppMsg] = useState(null);
     const [appError, setAppError] = useState(null);
 
     const [revisiFile, setRevisiFile] = useState({});
     const [revisiSubmitting, setRevisiSubmitting] = useState(false);
-    const [revisiMsg, setRevisiMsg] = useState(null);
+    const [confirmModal, setConfirmModal] = useState(null);
 
     // If awardee, redirect to archive page
     if (isLulus) {
@@ -35,12 +46,65 @@ const BerkasPersyaratan = () => {
     const isDeadlineMissed = Boolean(!pendaftaran && programLifecycle?.is_deadline_missed);
     const mustCompleteProfile = Boolean(!pendaftaran && !isProfileComplete);
 
-    // Submit Initial Application Documents
-    const handleAppSubmit = async (e) => {
+    // Validate and open Confirmation Modal before Initial Submission
+    const handleAppSubmit = (e) => {
         e.preventDefault();
+        setAppError(null);
+
+        const docDefs = program?.jenis_dokumen || [];
+        const missingRequired = docDefs.filter((dok) => dok.wajib && !docsToUpload[dok.id]);
+        if (missingRequired.length > 0) {
+            const msg = `Harap unggah dokumen wajib terlebih dahulu: ${missingRequired.map((d) => d.nama_dokumen).join(', ')}.`;
+            setAppError(msg);
+            showToast({
+                type: 'error',
+                title: 'Dokumen Persyaratan Belum Lengkap',
+                message: msg,
+            });
+            return;
+        }
+
+        const selectedFiles = [];
+        for (const dok of docDefs) {
+            const file = docsToUpload[dok.id];
+            if (!file) continue;
+
+            const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+            if (!isPdf) {
+                const msg = `Berkas "${dok.nama_dokumen}" wajib berformat PDF.`;
+                setAppError(msg);
+                showToast({ type: 'error', title: 'Format Berkas Tidak Sesuai', message: msg });
+                return;
+            }
+            if (file.size > 2 * 1024 * 1024) {
+                const msg = `Ukuran berkas "${dok.nama_dokumen}" melebihi batas maksimal 2 MB.`;
+                setAppError(msg);
+                showToast({ type: 'error', title: 'Ukuran Berkas Terlalu Besar', message: msg });
+                return;
+            }
+            selectedFiles.push({
+                label: dok.nama_dokumen,
+                fileName: file.name,
+                sizeLabel: formatFileSize(file.size),
+            });
+        }
+
+        if (docDefs.length > 0 && selectedFiles.length === 0) {
+            const msg = 'Pilih minimal satu berkas persyaratan sebelum mengirim pendaftaran.';
+            setAppError(msg);
+            showToast({ type: 'warning', title: 'Belum Ada Berkas Dipilih', message: msg });
+            return;
+        }
+
+        setConfirmModal({
+            mode: 'initial',
+            files: selectedFiles,
+        });
+    };
+
+    const executeAppSubmit = async () => {
         setSubmittingApp(true);
         setAppError(null);
-        setAppMsg(null);
 
         const formData = new FormData();
         Object.entries(docsToUpload).forEach(([jenisId, file]) => {
@@ -54,24 +118,78 @@ const BerkasPersyaratan = () => {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
             if (res.data.success) {
-                setAppMsg('Pendaftaran dan dokumen persyaratan berhasil dikirim!');
+                setConfirmModal(null);
+                showToast({
+                    type: 'success',
+                    title: 'Berkas Berhasil Dikirim',
+                    message: 'Pendaftaran dan dokumen persyaratan Anda telah dikirim untuk diperiksa panitia UPZ.',
+                });
                 await fetchUser();
                 navigate('/selection-status');
             }
         } catch (err) {
-            setAppError(err.response?.data?.message || 'Gagal mengirim berkas persyaratan.');
+            const msg = err.response?.data?.message || 'Gagal mengirim berkas persyaratan.';
+            setConfirmModal(null);
+            setAppError(msg);
+            showToast({
+                type: 'error',
+                title: 'Pengiriman Berkas Gagal',
+                message: msg,
+            });
         } finally {
             setSubmittingApp(false);
         }
     };
 
-    // Submit Revised Document
-    const handleReviseSubmit = async (docId) => {
+    // Open Confirmation Modal before Revised Document Submission
+    const handleReviseSubmit = (docId, docName) => {
+        const file = revisiFile[docId];
+        if (!file) {
+            showToast({
+                type: 'warning',
+                title: 'Berkas Belum Dipilih',
+                message: 'Pilih file PDF perbaikan terlebih dahulu sebelum mengirim ulang.',
+            });
+            return;
+        }
+
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        if (!isPdf) {
+            showToast({
+                type: 'error',
+                title: 'Format Berkas Tidak Sesuai',
+                message: `Berkas perbaikan "${docName}" wajib berformat PDF.`,
+            });
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            showToast({
+                type: 'error',
+                title: 'Ukuran Berkas Terlalu Besar',
+                message: `Ukuran berkas "${docName}" melebihi batas maksimal 2 MB.`,
+            });
+            return;
+        }
+
+        setConfirmModal({
+            mode: 'revise',
+            docId,
+            docName,
+            files: [
+                {
+                    label: docName,
+                    fileName: file.name,
+                    sizeLabel: formatFileSize(file.size),
+                },
+            ],
+        });
+    };
+
+    const executeReviseSubmit = async (docId) => {
         const file = revisiFile[docId];
         if (!file) return;
 
         setRevisiSubmitting(true);
-        setRevisiMsg(null);
 
         const formData = new FormData();
         formData.append('file', file);
@@ -81,12 +199,22 @@ const BerkasPersyaratan = () => {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
             if (res.data.success) {
-                setRevisiMsg('Dokumen perbaikan berhasil dikirim!');
+                setConfirmModal(null);
                 setRevisiFile((prev) => ({ ...prev, [docId]: null }));
+                showToast({
+                    type: 'success',
+                    title: 'Berkas Perbaikan Terkirim',
+                    message: 'Dokumen perbaikan Anda berhasil dikirim dan menunggu pemeriksaan ulang.',
+                });
                 await fetchUser();
             }
         } catch (err) {
-            alert(err.response?.data?.message || 'Gagal mengunggah dokumen revisi.');
+            setConfirmModal(null);
+            showToast({
+                type: 'error',
+                title: 'Gagal Mengirim Perbaikan',
+                message: err.response?.data?.message || 'Gagal mengunggah dokumen revisi.',
+            });
         } finally {
             setRevisiSubmitting(false);
         }
@@ -102,20 +230,6 @@ const BerkasPersyaratan = () => {
                     Pastikan seluruh dokumen bertipe PDF dan berukuran maksimal 2MB per berkas.
                 </p>
             </div>
-
-            {appMsg && (
-                <div className="p-3 sm:p-4 rounded-xl bg-green-50 border border-green-200 text-green-700 text-xs sm:text-sm flex items-center gap-2">
-                    <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />
-                    <span>{appMsg}</span>
-                </div>
-            )}
-
-            {revisiMsg && (
-                <div className="p-3 sm:p-4 rounded-xl bg-green-50 border border-green-200 text-green-700 text-xs sm:text-sm flex items-center gap-2">
-                    <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />
-                    <span>{revisiMsg}</span>
-                </div>
-            )}
 
             {isDeadlineMissed ? (
                 <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 space-y-3">
@@ -170,7 +284,7 @@ const BerkasPersyaratan = () => {
                     </div>
                 </div>
             ) : (
-            <form onSubmit={handleAppSubmit}>
+            <form onSubmit={handleAppSubmit} noValidate>
                 <div className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden transition-all duration-300 hover:shadow-md">
                     <div className="px-4 py-3.5 sm:px-6 sm:py-5 border-b border-gray-100 flex items-center space-x-3">
                         <div className="p-2 bg-green-50 text-[#3B996D] rounded-lg flex-shrink-0">
@@ -250,7 +364,7 @@ const BerkasPersyaratan = () => {
                                                                     {revisiFile[uploadedDok.id] && (
                                                                         <button
                                                                             type="button"
-                                                                            onClick={() => handleReviseSubmit(uploadedDok.id)}
+                                                                            onClick={() => handleReviseSubmit(uploadedDok.id, dok.nama_dokumen)}
                                                                             disabled={revisiSubmitting}
                                                                             className="w-full inline-flex justify-center items-center px-3 py-1.5 bg-red-600 text-white text-xs font-bold rounded hover:bg-red-700 transition-colors shadow-xs cursor-pointer"
                                                                         >
@@ -287,7 +401,6 @@ const BerkasPersyaratan = () => {
                                                 ) : (
                                                     <input
                                                         type="file"
-                                                        required={dok.wajib}
                                                         accept=".pdf"
                                                         onChange={(e) =>
                                                             setDocsToUpload({
@@ -323,6 +436,100 @@ const BerkasPersyaratan = () => {
                     )}
                 </div>
             </form>
+            )}
+
+            {/* Confirmation Modal Sebelum Mengirim Berkas */}
+            {confirmModal && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    className="fixed inset-0 z-[70] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4"
+                >
+                    <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden animate-upz-pop-in">
+                        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                                <div className="p-2 rounded-xl bg-emerald-50 text-[#1D6B48]">
+                                    <ShieldCheck className="w-5 h-5" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                                        {confirmModal.mode === 'revise'
+                                            ? 'Konfirmasi Kirim Perbaikan Berkas'
+                                            : 'Konfirmasi Pengiriman Berkas'}
+                                    </h3>
+                                    <p className="text-[11px] text-slate-500">
+                                        Pastikan berkas yang dipilih sudah benar dan terbaca jelas
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                disabled={submittingApp || revisiSubmitting}
+                                onClick={() => setConfirmModal(null)}
+                                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg transition cursor-pointer disabled:opacity-40"
+                                aria-label="Tutup konfirmasi"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="p-5 space-y-3">
+                            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                                {confirmModal.mode === 'revise'
+                                    ? 'Anda akan mengirimkan berkas perbaikan berikut ke panitia UPZ Polbeng:'
+                                    : 'Anda akan mengirimkan dokumen pendaftaran beasiswa berikut untuk diverifikasi oleh panitia UPZ Polbeng:'}
+                            </p>
+
+                            <div className="max-h-52 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-slate-50/70">
+                                {confirmModal.files.map((item, idx) => (
+                                    <div key={idx} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
+                                        <div className="min-w-0">
+                                            <p className="font-bold text-slate-800 truncate">{item.label}</p>
+                                            <p className="text-[11px] text-slate-500 truncate">{item.fileName}</p>
+                                        </div>
+                                        <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600">
+                                            {item.sizeLabel}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                                Setelah dikirim, berkas hanya dapat diubah kembali apabila panitia memberikan status <strong>Perlu Revisi</strong>.
+                            </p>
+                        </div>
+
+                        <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                            <button
+                                type="button"
+                                disabled={submittingApp || revisiSubmitting}
+                                onClick={() => setConfirmModal(null)}
+                                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                            >
+                                Periksa Lagi
+                            </button>
+                            <button
+                                type="button"
+                                disabled={submittingApp || revisiSubmitting}
+                                onClick={() =>
+                                    confirmModal.mode === 'revise'
+                                        ? executeReviseSubmit(confirmModal.docId)
+                                        : executeAppSubmit()
+                                }
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1D6B48] hover:bg-[#155438] text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-60"
+                            >
+                                <Send className="w-3.5 h-3.5" />
+                                <span>
+                                    {submittingApp || revisiSubmitting
+                                        ? 'Mengirim...'
+                                        : confirmModal.mode === 'revise'
+                                        ? 'Ya, Kirim Perbaikan'
+                                        : 'Ya, Kirim Berkas'}
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );

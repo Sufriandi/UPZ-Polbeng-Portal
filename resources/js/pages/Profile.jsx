@@ -126,9 +126,6 @@ const Profile = () => {
                                 </p>
                             </div>
                         </div>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-                            <Lock className="w-3 h-3" /> Terverifikasi
-                        </span>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -300,7 +297,7 @@ const Profile = () => {
                             required
                             value={profilNoHp}
                             onChange={(e) => setProfilNoHp(e.target.value.replace(/[^0-9]/g, ''))}
-                            placeholder="08xxxxxxxxxx (hanya angka)"
+                            placeholder="Masukkan nomor HP / WhatsApp"
                             className={activeInputClass}
                         />
                         {fieldErrors.no_hp && <p className="text-rose-600 text-[11px] font-medium">{fieldErrors.no_hp[0]}</p>}

@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Footer from '../components/Footer';
 import NotificationDropdown from '../components/NotificationDropdown';
 import PwaInstallPrompt from '../components/PwaInstallPrompt';
+import AnnouncementModal, { getAnnouncementOverlayState } from '../components/AnnouncementModal';
 import {
     LayoutDashboard,
     Calendar,
@@ -16,8 +17,77 @@ import {
 } from 'lucide-react';
 
 const DashboardLayout = () => {
-    const { pendaftar, program, isLulus, logout, fetchUser } = useAuth();
+    const { pendaftar, program, pendaftaran, programLifecycle, isLulus, logout, fetchUser } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
+    const [overlayTick, setOverlayTick] = useState(0);
+
+    const serverOffsetMs = useMemo(() => {
+        if (!programLifecycle?.server_now) return 0;
+        const parsed = Date.parse(programLifecycle.server_now);
+        return Number.isNaN(parsed) ? 0 : parsed - Date.now();
+    }, [programLifecycle?.server_now]);
+
+    const overlayState = useMemo(
+        () => getAnnouncementOverlayState({ pendaftaran, programLifecycle, serverOffsetMs }),
+        [pendaftaran, programLifecycle, serverOffsetMs, overlayTick]
+    );
+
+    useEffect(() => {
+        if (!programLifecycle?.announcement_at) return;
+        const interval = setInterval(() => {
+            setOverlayTick((v) => v + 1);
+        }, 1000);
+        return () => clearInterval(interval);
+    }, [programLifecycle?.announcement_at]);
+
+    // Sinkronkan status & jadwal dari server secara berkala tanpa perlu hard refresh
+    useEffect(() => {
+        if (!fetchUser || isLulus) return;
+
+        const syncFromServer = () => {
+            fetchUser().catch(() => {});
+        };
+
+        const pollInterval = setInterval(syncFromServer, 15000);
+        const handleVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                syncFromServer();
+            }
+        };
+
+        window.addEventListener('focus', syncFromServer);
+        document.addEventListener('visibilitychange', handleVisibility);
+
+        return () => {
+            clearInterval(pollInterval);
+            window.removeEventListener('focus', syncFromServer);
+            document.removeEventListener('visibilitychange', handleVisibility);
+        };
+    }, [fetchUser, isLulus]);
+
+    // Kunci scroll halaman di balik modal pengumuman/hitung mundur
+    useEffect(() => {
+        if (!overlayState.active) return;
+
+        const prevHtmlOverflow = document.documentElement.style.overflow;
+        const prevBodyOverflow = document.body.style.overflow;
+        document.documentElement.style.overflow = 'hidden';
+        document.body.style.overflow = 'hidden';
+
+        return () => {
+            document.documentElement.style.overflow = prevHtmlOverflow;
+            document.body.style.overflow = prevBodyOverflow;
+        };
+    }, [overlayState.active]);
+
+    const dashboardFallbackPath = isLulus && overlayState.mode === 'reveal' ? '/monitoring' : '/selection-status';
+
+    useEffect(() => {
+        if (overlayState.active && location.pathname !== dashboardFallbackPath) {
+            navigate(dashboardFallbackPath, { replace: true });
+        }
+    }, [overlayState.active, location.pathname, dashboardFallbackPath, navigate]);
 
     useEffect(() => {
         const handleStatusUpdate = () => {
@@ -116,10 +186,18 @@ const DashboardLayout = () => {
 
                         {/* Notification, User Identity & Logout */}
                         <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
-                            <NotificationDropdown />
+                            <div className={overlayState.active ? 'pointer-events-none opacity-60' : ''}>
+                                <NotificationDropdown suppressToast={overlayState.active} />
+                            </div>
                             <Link
-                                to="/profile"
-                                className="flex items-center gap-2 border-l border-slate-200 pl-2 sm:pl-3 pr-1 sm:pr-2 py-1 rounded-lg hover:bg-slate-50 transition"
+                                to={overlayState.active ? '#' : '/profile'}
+                                onClick={(e) => {
+                                    if (overlayState.active) e.preventDefault();
+                                }}
+                                aria-disabled={overlayState.active}
+                                className={`flex items-center gap-2 border-l border-slate-200 pl-2 sm:pl-3 pr-1 sm:pr-2 py-1 rounded-lg transition ${
+                                    overlayState.active ? 'pointer-events-none opacity-60 cursor-default' : 'hover:bg-slate-50'
+                                }`}
                                 title="Profil Akun"
                             >
                                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-emerald-100 text-[#1f5d40] flex items-center justify-center font-extrabold text-xs sm:text-sm shrink-0">
@@ -146,6 +224,11 @@ const DashboardLayout = () => {
                     </div>
                 </div>
             </nav>
+
+            <AnnouncementModal
+                serverOffsetMs={serverOffsetMs}
+                onSeenSaved={() => setOverlayTick((v) => v + 1)}
+            />
 
             {/* Main Wrapper: Desktop Sidebar + Content Column */}
             <div className="flex-1 flex max-w-7xl w-full mx-auto relative">
@@ -183,7 +266,7 @@ const DashboardLayout = () => {
                         </nav>
                     </div>
 
-                    <PwaInstallPrompt />
+                    <PwaInstallPrompt variant="sidebar" />
 
                     <div className="p-4 border-t border-slate-100 bg-slate-50/50">
                         <div className="flex items-center gap-2 text-xs text-slate-500">
@@ -198,6 +281,9 @@ const DashboardLayout = () => {
                 {/* Right Content Column + Desktop Footer */}
                 <div className="flex-1 min-w-0 flex flex-col justify-between pb-20 lg:pb-0">
                     <main className="px-3.5 pt-3.5 pb-4 sm:p-5 lg:p-8 flex-1">
+                        <div className="lg:hidden mb-3.5">
+                            <PwaInstallPrompt variant="mobile" />
+                        </div>
                         <Outlet />
                     </main>
                     <div className="hidden lg:block">

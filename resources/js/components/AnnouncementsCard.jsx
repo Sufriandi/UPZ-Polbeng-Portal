@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { ChevronRight, Megaphone, Pin, X } from 'lucide-react';
+import { ChevronRight, Megaphone, Paperclip, Pin, X } from 'lucide-react';
 
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -156,6 +156,12 @@ const AnnouncementsCard = () => {
                         {recentHighlight.published_label && (
                             <span className="text-[10px] text-slate-400">
                                 • {recentHighlight.published_label}
+                            </span>
+                        )}
+                        {recentHighlight.attachment_url && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-emerald-50 text-[#1f5d40] border border-emerald-200/80">
+                                <Paperclip className="w-2.5 h-2.5" />
+                                Lampiran
                             </span>
                         )}
                     </div>

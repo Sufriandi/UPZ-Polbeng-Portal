@@ -39,7 +39,14 @@ class DocumentDownloadController extends Controller
             ], 404);
         }
 
-        $clean = ltrim(str_replace('\\', '/', $relativePath), '/');
+        $clean = ltrim(str_replace(['\\', '..', "\0"], ['/', '', ''], (string) $relativePath), '/');
+        if ($clean === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Path SK Penetapan tidak valid.',
+            ], 403);
+        }
+
         $fullPath = null;
 
         if (Storage::disk('public')->exists($clean)) {
@@ -58,10 +65,23 @@ class DocumentDownloadController extends Controller
             ], 404);
         }
 
+        $realPath = realpath($fullPath);
+        $allowedPortal = realpath(storage_path('app/public'));
+        $allowedBackend = realpath(base_path('../backend/storage/app/public'));
+        $isInsidePortal = $realPath && $allowedPortal && str_starts_with($realPath, $allowedPortal . DIRECTORY_SEPARATOR);
+        $isInsideBackend = $realPath && $allowedBackend && str_starts_with($realPath, $allowedBackend . DIRECTORY_SEPARATOR);
+
+        if (!$realPath || (!$isInsidePortal && !$isInsideBackend)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses berkas SK Penetapan ditolak.',
+            ], 403);
+        }
+
         $safeNim = $pendaftar->profil?->nim ?: $pendaftar->id;
         $fileName = "SK_Penetapan_Beasiswa_UPZ_{$safeNim}.pdf";
 
-        return response()->download($fullPath, $fileName, [
+        return response()->download($realPath, $fileName, [
             'Content-Type' => 'application/pdf',
         ]);
     }
@@ -85,7 +105,6 @@ class DocumentDownloadController extends Controller
                 'issued_date_label' => $wl->issued_date?->translatedFormat('d F Y'),
                 'status' => $wl->status,
                 'delivered_at' => $wl->delivered_at?->toIso8601String(),
-                'delivered_by' => $wl->delivered_by,
                 'delivery_method' => $wl->delivery_method,
                 'notes' => $wl->notes,
             ]);
@@ -128,10 +147,7 @@ class DocumentDownloadController extends Controller
         $targetProgramId = $letter->program_id ?: $student->program_id;
         $mandatoryActivities = Activity::where('is_active', true)
             ->where('is_mandatory', true)
-            ->when($targetProgramId, function ($q) use ($targetProgramId) {
-                $q->where('program_id', $targetProgramId)
-                    ->orWhereNull('program_id');
-            })
+            ->forProgram($targetProgramId)
             ->get();
 
         $attendances = Attendance::where('pendaftar_id', $student->id)

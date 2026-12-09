@@ -287,8 +287,7 @@ const DataRekeningPenyaluran = () => {
                             <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px] flex items-start gap-2 leading-relaxed">
                                 <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                                 <span>
-                                    Rekening telah diverifikasi oleh{' '}
-                                    <strong>{bankAccount.verified_by || 'Pengurus Keuangan UPZ'}</strong> dan dikunci demi keamanan penyaluran. Hubungi pengurus apabila perlu perubahan.
+                                    Rekening telah diverifikasi dan dikunci demi keamanan penyaluran. Hubungi pengurus apabila perlu perubahan.
                                 </span>
                             </div>
                         </div>

@@ -12,3 +12,137 @@
     --color-primary-700: #047857;
     --color-primary-800: #065f46;
 }
+
+/* Sembunyikan ikon mata bawaan browser (Edge/IE) agar tidak ganda dengan tombol kustom */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+    display: none !important;
+}
+
+@keyframes upz-pop-in {
+    0% {
+        opacity: 0;
+        transform: translateY(10px) scale(0.96);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes upz-float {
+    0%, 100% {
+        transform: translateY(0px);
+    }
+    50% {
+        transform: translateY(-8px);
+    }
+}
+
+@keyframes upz-pulse-ring {
+    0% {
+        transform: scale(0.92);
+        opacity: 0.65;
+    }
+    70% {
+        transform: scale(1.25);
+        opacity: 0;
+    }
+    100% {
+        transform: scale(1.25);
+        opacity: 0;
+    }
+}
+
+@keyframes upz-confetti-fall {
+    0% {
+        transform: translate3d(0, -10vh, 0) rotate(0deg);
+        opacity: 1;
+    }
+    85% {
+        opacity: 0.95;
+    }
+    100% {
+        transform: translate3d(28px, 96vh, 0) rotate(620deg);
+        opacity: 0;
+    }
+}
+
+@keyframes upz-shimmer {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(200%);
+    }
+}
+
+.animate-upz-pop-in {
+    animation: upz-pop-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-upz-float {
+    animation: upz-float 4s ease-in-out infinite;
+}
+
+.animate-upz-pulse-ring {
+    animation: upz-pulse-ring 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+.animate-upz-confetti {
+    animation: upz-confetti-fall linear infinite;
+}
+
+.animate-upz-shimmer {
+    animation: upz-shimmer 2.8s ease-in-out infinite;
+}
+
+@keyframes upz-tick-pop {
+    0% {
+        transform: scale(0.92);
+        opacity: 0.7;
+    }
+    55% {
+        transform: scale(1.06);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes upz-spin-slow {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+.animate-upz-tick {
+    animation: upz-tick-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-upz-spin-slow {
+    animation: upz-spin-slow 18s linear infinite;
+}
+
+.upz-announcement-overlay {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: 3.5rem;
+    height: calc(100dvh - 3.5rem);
+    z-index: 45;
+    overflow: hidden;
+}
+
+@media (min-width: 640px) {
+    .upz-announcement-overlay {
+        top: 4rem;
+        height: calc(100dvh - 4rem);
+    }
+}

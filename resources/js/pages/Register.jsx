@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { GraduationCap, ArrowRight, AlertCircle, CheckCircle } from 'lucide-react';
+import { GraduationCap, ArrowRight, AlertCircle, Eye, EyeOff } from 'lucide-react';
 
 const Register = () => {
     const { register } = useAuth();
@@ -19,6 +19,8 @@ const Register = () => {
         phone: '',
     });
 
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
 
@@ -34,8 +36,20 @@ const Register = () => {
         e.preventDefault();
         setError(null);
 
+        if (!formData.nim.trim() || !formData.name.trim() || !formData.email.trim()) {
+            setError('NIM, nama lengkap, dan alamat email wajib diisi.');
+            return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+            setError('Format alamat email tidak valid.');
+            return;
+        }
+        if (formData.password.length < 8) {
+            setError('Kata sandi minimal 8 karakter.');
+            return;
+        }
         if (formData.password !== formData.password_confirmation) {
-            setError('Konfirmasi password tidak cocok.');
+            setError('Konfirmasi kata sandi tidak cocok.');
             return;
         }
 
@@ -73,7 +87,7 @@ const Register = () => {
                         </div>
                     )}
 
-                    <form className="space-y-4" onSubmit={handleSubmit}>
+                    <form className="space-y-4" onSubmit={handleSubmit} noValidate>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
@@ -83,10 +97,9 @@ const Register = () => {
                                     type="text"
                                     inputMode="numeric"
                                     name="nim"
-                                    required
                                     value={formData.nim}
                                     onChange={handleChange}
-                                    placeholder="Masukkan NIM Anda"
+                                    placeholder="Masukkan NIM"
                                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                             </div>
@@ -98,10 +111,9 @@ const Register = () => {
                                 <input
                                     type="text"
                                     name="name"
-                                    required
                                     value={formData.name}
                                     onChange={handleChange}
-                                    placeholder="Nama sesuai KTM"
+                                    placeholder="Masukkan nama lengkap"
                                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                             </div>
@@ -115,10 +127,9 @@ const Register = () => {
                                 <input
                                     type="email"
                                     name="email"
-                                    required
                                     value={formData.email}
                                     onChange={handleChange}
-                                    placeholder="mahasiswa@gmail.com"
+                                    placeholder="Alamat email aktif"
                                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                             </div>
@@ -128,11 +139,12 @@ const Register = () => {
                                     No. WhatsApp (HP)
                                 </label>
                                 <input
-                                    type="text"
+                                    type="tel"
+                                    inputMode="numeric"
                                     name="phone"
                                     value={formData.phone}
                                     onChange={handleChange}
-                                    placeholder="08123456789"
+                                    placeholder="Nomor HP / WhatsApp"
                                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                             </div>
@@ -148,7 +160,7 @@ const Register = () => {
                                     name="jurusan"
                                     value={formData.jurusan}
                                     onChange={handleChange}
-                                    placeholder="Teknik Informatika"
+                                    placeholder="Nama jurusan"
                                     className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                             </div>
@@ -162,7 +174,7 @@ const Register = () => {
                                     name="prodi"
                                     value={formData.prodi}
                                     onChange={handleChange}
-                                    placeholder="D4 RPL"
+                                    placeholder="Nama program studi"
                                     className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                             </div>
@@ -173,10 +185,12 @@ const Register = () => {
                                 </label>
                                 <input
                                     type="text"
+                                    inputMode="numeric"
+                                    maxLength={4}
                                     name="angkatan"
                                     value={formData.angkatan}
                                     onChange={handleChange}
-                                    placeholder="2024"
+                                    placeholder="Tahun masuk"
                                     className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                             </div>
@@ -185,32 +199,52 @@ const Register = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                             <div>
                                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                                    Password (Min 8 Karakter)
+                                    Kata Sandi
                                 </label>
-                                <input
-                                    type="password"
-                                    name="password"
-                                    required
-                                    value={formData.password}
-                                    onChange={handleChange}
-                                    placeholder="••••••••"
-                                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                                />
+                                <div className="relative">
+                                    <input
+                                        type={showPassword ? 'text' : 'password'}
+                                        name="password"
+                                        value={formData.password}
+                                        onChange={handleChange}
+                                        placeholder="Masukkan kata sandi"
+                                        className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword(!showPassword)}
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                        tabIndex={-1}
+                                        aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                                    >
+                                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    </button>
+                                </div>
                             </div>
 
                             <div>
                                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                                    Ulangi Password
+                                    Ulangi Kata Sandi
                                 </label>
-                                <input
-                                    type="password"
-                                    name="password_confirmation"
-                                    required
-                                    value={formData.password_confirmation}
-                                    onChange={handleChange}
-                                    placeholder="••••••••"
-                                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                                />
+                                <div className="relative">
+                                    <input
+                                        type={showConfirmPassword ? 'text' : 'password'}
+                                        name="password_confirmation"
+                                        value={formData.password_confirmation}
+                                        onChange={handleChange}
+                                        placeholder="Konfirmasi kata sandi"
+                                        className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                        tabIndex={-1}
+                                        aria-label={showConfirmPassword ? 'Sembunyikan konfirmasi kata sandi' : 'Lihat konfirmasi kata sandi'}
+                                    >
+                                        {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    </button>
+                                </div>
                             </div>
                         </div>
 

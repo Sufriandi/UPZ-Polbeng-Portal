@@ -64,6 +64,7 @@ class DisbursementController extends Controller
         }
 
         $bankAccount = StudentBankAccount::where('pendaftar_id', $user->id)->first();
+        $bankAccount?->makeHidden(['verified_by']);
         $schemeMeta = $this->resolveSchemeMeta($user->program?->skema_penyaluran);
 
         return response()->json([

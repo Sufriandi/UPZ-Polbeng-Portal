@@ -17,7 +17,16 @@ class ProgramPendaftaran extends Model
         'konfigurasi_biodata' => 'array',
         'is_archived' => 'boolean',
         'is_purna' => 'boolean',
+        'registration_closed_at' => 'datetime',
     ];
+
+    public function scopeAktifKatalog($query)
+    {
+        return $query->where('status_publikasi', 'published')
+            ->where(function ($q) {
+                $q->where('is_archived', false)->orWhereNull('is_archived');
+            });
+    }
 
     public function jenisDokumen(): HasMany
     {
@@ -54,7 +63,11 @@ class ProgramPendaftaran extends Model
 
     public function isRegistrationOpen(): bool
     {
-        if ($this->isPurnaProgram() || ($this->status_publikasi !== 'published')) {
+        if ($this->is_purna || $this->is_archived || ($this->status_publikasi !== 'published')) {
+            return false;
+        }
+
+        if ($this->registration_closed_at !== null && $this->registration_closed_at->isPast()) {
             return false;
         }
 
@@ -63,30 +76,57 @@ class ProgramPendaftaran extends Model
             return true;
         }
 
-        $today = \Carbon\Carbon::now()->format('Y-m-d');
+        $today = \Carbon\Carbon::now('Asia/Jakarta')->format('Y-m-d');
         return $today >= $tahap->tanggal_mulai->format('Y-m-d') && $today <= $tahap->tanggal_selesai->format('Y-m-d');
     }
 
     public function isDeadlinePassed(): bool
     {
+        if ($this->registration_closed_at !== null && $this->registration_closed_at->isPast()) {
+            return true;
+        }
+
         $tahap = $this->tahap_pendaftaran;
         if (!$tahap || !$tahap->tanggal_selesai) {
             return false;
         }
 
-        $today = \Carbon\Carbon::now()->format('Y-m-d');
+        $today = \Carbon\Carbon::now('Asia/Jakarta')->format('Y-m-d');
         return $today > $tahap->tanggal_selesai->format('Y-m-d');
     }
 
     public function isPurnaProgram(): bool
     {
-        return (bool) $this->is_purna
-            || (bool) $this->is_archived
-            || str_contains(strtolower((string) $this->nama_program), '(purna)');
+        return (bool) $this->is_purna;
+    }
+
+    public function getTahapWawancaraAttribute(): ?TahapanProgram
+    {
+        if ($this->relationLoaded('tahapan')) {
+            return $this->tahapan
+                ->filter(fn ($t) => str_contains(strtolower((string) $t->nama_tahap), 'wawancara'))
+                ->sortBy('urutan')
+                ->first();
+        }
+
+        return $this->tahapan()
+            ->where('nama_tahap', 'like', '%Wawancara%')
+            ->orderBy('urutan', 'asc')
+            ->first();
     }
 
     public function getTahapPengumumanAttribute(): ?TahapanProgram
     {
+        if ($this->relationLoaded('tahapan')) {
+            return $this->tahapan
+                ->filter(function ($t) {
+                    $name = strtolower((string) $t->nama_tahap);
+                    return str_contains($name, 'pengumuman') || str_contains($name, 'hasil');
+                })
+                ->sortBy('urutan')
+                ->first();
+        }
+
         return $this->tahapan()
             ->where(function ($q) {
                 $q->where('nama_tahap', 'like', '%Pengumuman%')
@@ -95,15 +135,45 @@ class ProgramPendaftaran extends Model
             ->first();
     }
 
-    public function isMasaPengumuman(): bool
+    public function getScreeningReleaseDateTime(): ?\Carbon\Carbon
+    {
+        $tahap = $this->tahap_wawancara;
+        if (!$tahap || !$tahap->tanggal_mulai) {
+            return null;
+        }
+
+        return \Carbon\Carbon::createFromFormat('Y-m-d', $tahap->tanggal_mulai->format('Y-m-d'), 'Asia/Jakarta')
+            ->subDay()
+            ->startOfDay();
+    }
+
+    public function getAnnouncementDateTime(): ?\Carbon\Carbon
     {
         $tahap = $this->tahap_pengumuman;
         if (!$tahap || !$tahap->tanggal_mulai) {
+            return null;
+        }
+
+        $rawTime = trim((string) ($tahap->waktu_pengumuman ?? '09:00'));
+        if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $rawTime)) {
+            $rawTime = '09:00';
+        }
+
+        return \Carbon\Carbon::createFromFormat(
+            'Y-m-d H:i',
+            $tahap->tanggal_mulai->format('Y-m-d') . ' ' . $rawTime,
+            'Asia/Jakarta'
+        );
+    }
+
+    public function isMasaPengumuman(): bool
+    {
+        $announcementAt = $this->getAnnouncementDateTime();
+        if (!$announcementAt) {
             return true;
         }
 
-        $today = \Carbon\Carbon::now()->format('Y-m-d');
-        return $today >= $tahap->tanggal_mulai->format('Y-m-d');
+        return \Carbon\Carbon::now('Asia/Jakarta')->greaterThanOrEqualTo($announcementAt);
     }
 
     /**

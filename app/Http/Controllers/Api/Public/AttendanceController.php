@@ -46,7 +46,7 @@ class AttendanceController extends Controller
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
             'photo' => 'nullable|image|mimes:jpeg,png,jpg|max:6144',
-            'photo_base64' => 'nullable|string',
+            'photo_base64' => 'nullable|string|max:8500000',
         ]);
 
         $activity = Activity::findOrFail($validated['activity_id']);
@@ -119,22 +119,34 @@ class AttendanceController extends Controller
         $path = null;
         if ($request->hasFile('photo')) {
             $photo = $request->file('photo');
-            $fileName = 'att_' . $activity->id . '_' . $pendaftar->id . '_' . time() . '.' . $photo->getClientOriginalExtension();
+            $ext = $photo->extension() ?: 'jpg';
+            $fileName = 'att_' . $activity->id . '_' . $pendaftar->id . '_' . time() . '.' . $ext;
             $path = $photo->storeAs("attendances/{$activity->id}", $fileName, 'public');
         } elseif (!empty($validated['photo_base64'])) {
             $base64Image = $validated['photo_base64'];
-            if (preg_match('/^data:image\/(\w+);base64,/', $base64Image, $type)) {
-                $base64Image = substr($base64Image, strpos($base64Image, ',') + 1);
-                $type = strtolower($type[1]);
-                if (!in_array($type, ['jpg', 'jpeg', 'png'])) {
-                    $type = 'jpg';
+            if (preg_match('/^data:image\/(\w+);base64,/', $base64Image)) {
+                $base64Payload = substr($base64Image, strpos($base64Image, ',') + 1);
+                $imageData = base64_decode($base64Payload, true);
+                $imageInfo = $imageData !== false ? @getimagesizefromstring($imageData) : false;
+                $mimeToExt = [
+                    'image/jpeg' => 'jpg',
+                    'image/png' => 'png',
+                ];
+                if ($imageInfo === false || !isset($mimeToExt[$imageInfo['mime'] ?? ''])) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Format foto kamera tidak valid. Pastikan foto berformat JPG atau PNG.',
+                    ], 422);
                 }
-                $imageData = base64_decode($base64Image);
-                if ($imageData !== false) {
-                    $fileName = 'att_' . $activity->id . '_' . $pendaftar->id . '_' . time() . '.' . $type;
-                    $path = "attendances/{$activity->id}/{$fileName}";
-                    Storage::disk('public')->put($path, $imageData);
-                }
+                $type = $mimeToExt[$imageInfo['mime']];
+                $fileName = 'att_' . $activity->id . '_' . $pendaftar->id . '_' . time() . '.' . $type;
+                $path = "attendances/{$activity->id}/{$fileName}";
+                Storage::disk('public')->put($path, $imageData);
+            } else {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Format data foto kamera tidak valid.',
+                ], 422);
             }
         }
 
@@ -218,14 +230,16 @@ class AttendanceController extends Controller
         $attendedActivityIds = $attendances->pluck('activity_id')->toArray();
         $now = now();
 
+        $approvedLeaveActivityIds = LeaveRequest::where('pendaftar_id', $pendaftar->id)
+            ->where('status', 'approved')
+            ->pluck('activity_id')
+            ->flip()
+            ->all();
+
         $virtualAlfaCount = 0;
         foreach ($mandatoryActivities as $mAct) {
             if (!in_array($mAct->id, $attendedActivityIds, true) && $mAct->end_time && $now->greaterThan($mAct->end_time)) {
-                $approvedLeave = LeaveRequest::where('activity_id', $mAct->id)
-                    ->where('pendaftar_id', $pendaftar->id)
-                    ->where('status', 'approved')
-                    ->exists();
-                if (!$approvedLeave) {
+                if (!isset($approvedLeaveActivityIds[$mAct->id])) {
                     $virtualAlfaCount++;
                 }
             }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
-import { AlertCircle, ArrowLeft, Calendar, Megaphone, Pin } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Calendar, Download, ExternalLink, FileText, Megaphone, Paperclip, Pin } from 'lucide-react';
 
 const getCategoryBadge = (category) => {
     switch (category) {
@@ -143,6 +143,67 @@ const PengumumanDetail = () => {
                     <div className="pt-4 border-t border-slate-100 text-sm sm:text-[15px] text-slate-700 leading-relaxed whitespace-pre-line">
                         {announcement.content}
                     </div>
+
+                    {/* Lampiran Gambar / Berkas */}
+                    {announcement.attachment_url && (
+                        <div className="pt-4 border-t border-slate-100 space-y-3">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                                    <Paperclip className="w-4 h-4 text-[#1f5d40]" />
+                                    <span>Lampiran Pengumuman</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <a
+                                        href={announcement.attachment_url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition"
+                                    >
+                                        <ExternalLink className="w-3.5 h-3.5" />
+                                        <span>Buka</span>
+                                    </a>
+                                    <a
+                                        href={`${announcement.attachment_url}?download=1`}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1f5d40] hover:bg-[#164730] text-white text-xs font-bold transition"
+                                    >
+                                        <Download className="w-3.5 h-3.5" />
+                                        <span>Unduh Berkas</span>
+                                    </a>
+                                </div>
+                            </div>
+
+                            {announcement.attachment_is_image ? (
+                                <a
+                                    href={announcement.attachment_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="block rounded-xl overflow-hidden border border-slate-200 bg-slate-50"
+                                >
+                                    <img
+                                        src={announcement.attachment_url}
+                                        alt={announcement.attachment_name || announcement.title}
+                                        className="w-full max-h-[460px] object-contain mx-auto"
+                                    />
+                                </a>
+                            ) : (
+                                <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/80">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="p-2 rounded-lg bg-emerald-50 text-[#1f5d40] shrink-0">
+                                            <FileText className="w-5 h-5" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="text-xs sm:text-sm font-bold text-slate-800 truncate">
+                                                {announcement.attachment_name || 'Lampiran Dokumen'}
+                                            </p>
+                                            <p className="text-[11px] text-slate-500">
+                                                Dokumen lampiran pengumuman resmi UPZ Polbeng
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </article>
             )}
         </div>

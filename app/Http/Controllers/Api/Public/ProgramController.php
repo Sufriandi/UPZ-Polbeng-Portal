@@ -15,24 +15,12 @@ class ProgramController extends Controller
     public function index()
     {
         $programs = ProgramPendaftaran::with(['tahapan', 'jenisDokumen'])
-            ->where('status_publikasi', 'published')
-            ->where(function ($q) {
-                $q->where('is_archived', false)->orWhereNull('is_archived');
-            })
+            ->aktifKatalog()
             ->orderBy('id', 'desc')
             ->get();
 
-        $today = Carbon::now()->format('Y-m-d');
-
-        $formatted = $programs->map(function ($program) use ($today) {
-            $tahapPendaftaran = $program->tahapan->first(function ($t) {
-                return str_contains(strtolower($t->nama_tahap), 'pendaftaran');
-            });
-
-            $isOpen = true;
-            if ($tahapPendaftaran && $tahapPendaftaran->tanggal_mulai && $tahapPendaftaran->tanggal_selesai) {
-                $isOpen = ($today >= $tahapPendaftaran->tanggal_mulai->format('Y-m-d') && $today <= $tahapPendaftaran->tanggal_selesai->format('Y-m-d'));
-            }
+        $formatted = $programs->map(function ($program) {
+            $tahapPendaftaran = $program->tahap_pendaftaran;
 
             return [
                 'id' => $program->id,
@@ -41,13 +29,21 @@ class ProgramController extends Controller
                 'deskripsi' => $program->deskripsi,
                 'ketentuan_umum' => $program->ketentuan_umum,
                 'status_publikasi' => $program->status_publikasi,
-                'is_open' => $isOpen,
+                'is_open' => $program->isRegistrationOpen(),
+                'is_purna' => (bool) $program->is_purna,
+                'registration_closed_at' => $program->registration_closed_at?->toIso8601String(),
                 'tahap_pendaftaran' => $tahapPendaftaran,
                 'tahapan' => $program->tahapan,
                 'jenis_dokumen' => $program->jenisDokumen,
                 'created_at' => $program->created_at,
             ];
-        });
+        })->sortBy(function (array $item): array {
+            $rank = $item['is_open']
+                ? 0
+                : ($item['is_purna'] ? 2 : 1);
+
+            return [$rank, -$item['id']];
+        })->values();
 
         return response()->json([
             'success' => true,
@@ -68,21 +64,10 @@ class ProgramController extends Controller
                     $query->where('slug', $idOrSlug);
                 }
             })
-            ->where('status_publikasi', 'published')
-            ->where(function ($q) {
-                $q->where('is_archived', false)->orWhereNull('is_archived');
-            })
+            ->aktifKatalog()
             ->firstOrFail();
 
-        $today = Carbon::now()->format('Y-m-d');
-        $tahapPendaftaran = $program->tahapan->first(function ($t) {
-            return str_contains(strtolower($t->nama_tahap), 'pendaftaran');
-        });
-
-        $isOpen = true;
-        if ($tahapPendaftaran && $tahapPendaftaran->tanggal_mulai && $tahapPendaftaran->tanggal_selesai) {
-            $isOpen = ($today >= $tahapPendaftaran->tanggal_mulai->format('Y-m-d') && $today <= $tahapPendaftaran->tanggal_selesai->format('Y-m-d'));
-        }
+        $tahapPendaftaran = $program->tahap_pendaftaran;
 
         return response()->json([
             'success' => true,
@@ -93,7 +78,9 @@ class ProgramController extends Controller
                 'deskripsi' => $program->deskripsi,
                 'ketentuan_umum' => $program->ketentuan_umum,
                 'status_publikasi' => $program->status_publikasi,
-                'is_open' => $isOpen,
+                'is_open' => $program->isRegistrationOpen(),
+                'is_purna' => (bool) $program->is_purna,
+                'registration_closed_at' => $program->registration_closed_at?->toIso8601String(),
                 'tahap_pendaftaran' => $tahapPendaftaran,
                 'tahapan' => $program->tahapan,
                 'jenis_dokumen' => $program->jenisDokumen,
