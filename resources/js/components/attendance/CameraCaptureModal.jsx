@@ -420,14 +420,6 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
                     <div className="flex items-center gap-1">
                         <button
                             type="button"
-                            onClick={toggleCamera}
-                            title="Ganti Kamera Depan/Belakang"
-                            className="text-slate-400 hover:text-white p-1 rounded-lg"
-                        >
-                            <RefreshCw className="w-4 h-4" />
-                        </button>
-                        <button
-                            type="button"
                             onClick={onClose}
                             className="text-slate-400 hover:text-white p-1 rounded-lg"
                         >
@@ -508,15 +500,17 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
                                 ) : (
                                     <span className="text-red-700 font-semibold">Tidak Terdeteksi</span>
                                 )}
-                                <button
-                                    type="button"
-                                    onClick={startLocationWatch}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                                    title="Perbarui Sinyal GPS"
-                                >
-                                    <RefreshCw className={`w-3 h-3 ${geoLoading ? 'animate-spin' : ''}`} />
-                                    <span>Perbarui GPS</span>
-                                </button>
+                                {!capturedImage && (
+                                    <button
+                                        type="button"
+                                        onClick={startLocationWatch}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                                        title="Perbarui Sinyal GPS"
+                                    >
+                                        <RefreshCw className={`w-3 h-3 ${geoLoading ? 'animate-spin' : ''}`} />
+                                        <span>Perbarui GPS</span>
+                                    </button>
+                                )}
                             </div>
                         </div>
 
