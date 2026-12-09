@@ -445,7 +445,7 @@ const BerkasPersyaratan = () => {
                                                         <span className="text-xs text-gray-400 italic">Tidak ada file</span>
                                                     )
                                                 ) : (
-                                                    <div className="w-full flex flex-col gap-1">
+                                                    <div className="w-full sm:w-64 flex flex-col gap-1">
                                                         <input
                                                             type="file"
                                                             accept=".pdf"
@@ -453,12 +453,12 @@ const BerkasPersyaratan = () => {
                                                             className="block w-full text-xs text-gray-500 file:mr-3 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-[#3B996D] file:text-white hover:file:bg-[#2e7d58] file:cursor-pointer transition-colors"
                                                         />
                                                         {fileErrors[dok.id] && (
-                                                            <p className="text-[11px] font-medium text-rose-600">
+                                                            <p className="text-[11px] font-medium text-rose-600 leading-snug">
                                                                 {fileErrors[dok.id]}
                                                             </p>
                                                         )}
                                                         {docsToUpload[dok.id] && (
-                                                            <p className="text-[11px] font-medium text-emerald-700">
+                                                            <p className="text-[11px] font-medium text-emerald-700 leading-snug">
                                                                 Ukuran: {formatFileSize(docsToUpload[dok.id].size)} (Siap diunggah)
                                                             </p>
                                                         )}
