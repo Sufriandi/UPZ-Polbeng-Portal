@@ -87,10 +87,7 @@ const QrScannerModal = ({ isOpen, activity, onClose, onSuccess }) => {
             if (res.data.success) {
                 setSuccessMsg(res.data.message || 'Presensi QR Code berhasil dicatat!');
                 stopCamera();
-                setTimeout(() => {
-                    onSuccess?.();
-                    onClose?.();
-                }, 1100);
+                onSuccess?.();
             }
         } catch (err) {
             setErrorMsg(err.response?.data?.message || 'Gagal memverifikasi Kode QR.');
@@ -258,31 +255,46 @@ const QrScannerModal = ({ isOpen, activity, onClose, onSuccess }) => {
                         </div>
                     )}
 
-                    {successMsg && (
-                        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                            <span>{successMsg}</span>
-                        </div>
-                    )}
-
-                    {submitting && (
-                        <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold text-center">
-                            Memverifikasi QR Presensi...
-                        </div>
-                    )}
-
-                    <div className="space-y-3">
-                        {cameraError ? (
-                            <div className="p-5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs text-center space-y-2">
-                                <AlertCircle className="w-7 h-7 mx-auto text-amber-600" />
-                                <p className="font-semibold leading-relaxed">{cameraError}</p>
+                    {successMsg ? (
+                        <div className="py-8 px-4 flex flex-col items-center justify-center text-center space-y-4">
+                            <div className="relative flex items-center justify-center">
+                                <span className="absolute w-20 h-20 rounded-full bg-emerald-400/25 animate-ping" />
+                                <div className="relative w-16 h-16 rounded-full bg-emerald-100 border-2 border-emerald-500 flex items-center justify-center shadow-sm">
+                                    <CheckCircle2 className="w-9 h-9 text-emerald-600" />
+                                </div>
                             </div>
-                        ) : (
-                            <>
-                                <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-square max-h-72 mx-auto flex items-center justify-center border border-slate-200">
-                                    <video
-                                        ref={videoRef}
-                                        playsInline
+                            <div className="space-y-1.5 max-w-xs">
+                                <h4 className="text-base font-extrabold text-slate-900">Presensi Berhasil!</h4>
+                                <p className="text-xs text-slate-600 leading-relaxed">{successMsg}</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => onClose?.()}
+                                className="w-full max-w-xs py-2.5 px-5 rounded-xl bg-[#1f5d40] hover:bg-[#164730] text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer shadow-sm"
+                            >
+                                Selesai &amp; Kembali
+                            </button>
+                        </div>
+                    ) : (
+                        <>
+                            {submitting && (
+                                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold text-center">
+                                    Memverifikasi QR Presensi...
+                                </div>
+                            )}
+
+                            <div className="space-y-3">
+                                {cameraError ? (
+                                    <div className="p-5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs text-center space-y-2">
+                                        <AlertCircle className="w-7 h-7 mx-auto text-amber-600" />
+                                        <p className="font-semibold leading-relaxed">{cameraError}</p>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-square max-h-72 mx-auto flex items-center justify-center border border-slate-200">
+                                            <video
+                                                ref={videoRef}
+                                                playsInline
                                         muted
                                         className="w-full h-full object-cover transition-transform duration-150 origin-center"
                                         style={{
@@ -333,6 +345,8 @@ const QrScannerModal = ({ isOpen, activity, onClose, onSuccess }) => {
                             Posisikan Kode QR Presensi di dalam kotak pemindai. Gunakan penggeser zoom bila jarak layar cukup jauh.
                         </p>
                     </div>
+                        </>
+                    )}
                 </div>
             </div>
         </div>

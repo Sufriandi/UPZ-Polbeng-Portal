@@ -474,7 +474,7 @@ class AttendanceController extends Controller
                 'status' => 'Hadir',
                 'server_timestamp' => now(),
                 'recorded_by' => 'QR Scanner Mahasiswa',
-                'note' => 'Hadir via Scan Rolling QR Code Proyektor',
+                'note' => 'Hadir via Scan QR Code',
             ]
         );
 
