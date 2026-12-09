@@ -35,6 +35,47 @@ const BerkasPersyaratan = () => {
     const [revisiFile, setRevisiFile] = useState({});
     const [revisiSubmitting, setRevisiSubmitting] = useState(false);
     const [confirmModal, setConfirmModal] = useState(null);
+    const [fileErrors, setFileErrors] = useState({});
+
+    const MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+    const handleSelectFile = (key, e, setter) => {
+        const file = e.target.files?.[0];
+        if (!file) {
+            setter((prev) => {
+                const next = { ...prev };
+                delete next[key];
+                return next;
+            });
+            setFileErrors((prev) => {
+                const next = { ...prev };
+                delete next[key];
+                return next;
+            });
+            return;
+        }
+
+        if (file.size > MAX_FILE_BYTES) {
+            e.target.value = '';
+            setter((prev) => {
+                const next = { ...prev };
+                delete next[key];
+                return next;
+            });
+            setFileErrors((prev) => ({
+                ...prev,
+                [key]: `Ukuran berkas (${formatFileSize(file.size)}) melebihi batas maksimal 2 MB.`,
+            }));
+            return;
+        }
+
+        setFileErrors((prev) => {
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
+        setter((prev) => ({ ...prev, [key]: file }));
+    };
 
     // If awardee, redirect to archive page
     if (isLulus) {
@@ -353,15 +394,20 @@ const BerkasPersyaratan = () => {
                                                                     <input
                                                                         type="file"
                                                                         accept=".pdf"
-                                                                        onChange={(e) =>
-                                                                            setRevisiFile({
-                                                                                ...revisiFile,
-                                                                                [uploadedDok.id]: e.target.files[0],
-                                                                            })
-                                                                        }
+                                                                        onChange={(e) => handleSelectFile(`rev_${uploadedDok.id}`, e, setRevisiFile)}
                                                                         className="block w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[10px] file:font-semibold file:bg-red-600 file:text-white hover:file:bg-red-700 file:cursor-pointer transition-colors"
                                                                     />
-                                                                    {revisiFile[uploadedDok.id] && (
+                                                                    {fileErrors[`rev_${uploadedDok.id}`] && (
+                                                                        <p className="text-[11px] font-medium text-rose-600">
+                                                                            {fileErrors[`rev_${uploadedDok.id}`]}
+                                                                        </p>
+                                                                    )}
+                                                                    {revisiFile[`rev_${uploadedDok.id}`] && (
+                                                                        <p className="text-[11px] font-medium text-emerald-700">
+                                                                            Ukuran: {formatFileSize(revisiFile[`rev_${uploadedDok.id}`].size)}
+                                                                        </p>
+                                                                    )}
+                                                                    {revisiFile[`rev_${uploadedDok.id}`] && (
                                                                         <button
                                                                             type="button"
                                                                             onClick={() => handleReviseSubmit(uploadedDok.id, dok.nama_dokumen)}
@@ -399,17 +445,24 @@ const BerkasPersyaratan = () => {
                                                         <span className="text-xs text-gray-400 italic">Tidak ada file</span>
                                                     )
                                                 ) : (
-                                                    <input
-                                                        type="file"
-                                                        accept=".pdf"
-                                                        onChange={(e) =>
-                                                            setDocsToUpload({
-                                                                ...docsToUpload,
-                                                                [dok.id]: e.target.files[0],
-                                                            })
-                                                        }
-                                                        className="block w-full text-xs text-gray-500 file:mr-3 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-[#3B996D] file:text-white hover:file:bg-[#2e7d58] file:cursor-pointer transition-colors"
-                                                    />
+                                                    <div className="w-full flex flex-col gap-1">
+                                                        <input
+                                                            type="file"
+                                                            accept=".pdf"
+                                                            onChange={(e) => handleSelectFile(dok.id, e, setDocsToUpload)}
+                                                            className="block w-full text-xs text-gray-500 file:mr-3 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-[#3B996D] file:text-white hover:file:bg-[#2e7d58] file:cursor-pointer transition-colors"
+                                                        />
+                                                        {fileErrors[dok.id] && (
+                                                            <p className="text-[11px] font-medium text-rose-600">
+                                                                {fileErrors[dok.id]}
+                                                            </p>
+                                                        )}
+                                                        {docsToUpload[dok.id] && (
+                                                            <p className="text-[11px] font-medium text-emerald-700">
+                                                                Ukuran: {formatFileSize(docsToUpload[dok.id].size)} (Siap diunggah)
+                                                            </p>
+                                                        )}
+                                                    </div>
                                                 )}
                                             </div>
                                         </div>
