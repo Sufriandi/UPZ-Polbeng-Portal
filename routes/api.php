@@ -27,6 +27,7 @@ Route::middleware(['auth:sanctum', 'throttle:portal-api'])->group(function () {
     Route::get('/auth/me', [App\Http\Controllers\Api\Public\AuthController::class, 'me']);
     Route::put('/auth/profile', [App\Http\Controllers\Api\Public\AuthController::class, 'updateProfile']);
     Route::post('/auth/switch-program/{slug}', [App\Http\Controllers\Api\Public\AuthController::class, 'switchProgram']);
+    Route::post('/auth/announcement-seen', [App\Http\Controllers\Api\Public\AuthController::class, 'markAnnouncementSeen']);
     Route::post('/auth/logout', [App\Http\Controllers\Api\Public\AuthController::class, 'logout']);
 
     // Dokumen Resmi Mahasiswa (SK Penetapan & Surat Peringatan)

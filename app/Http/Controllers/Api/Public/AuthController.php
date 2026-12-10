@@ -838,4 +838,17 @@ class AuthController extends Controller
             'message' => 'Kata sandi berhasil diperbarui. Silakan masuk menggunakan kata sandi baru Anda.',
         ]);
     }
+
+    public function markAnnouncementSeen(Request $request)
+    {
+        $pendaftar = $request->user();
+        $pendaftaran = $pendaftar?->pendaftaran;
+
+        if ($pendaftaran && !$pendaftaran->announcement_seen_at) {
+            $pendaftaran->announcement_seen_at = now();
+            $pendaftaran->save();
+        }
+
+        return response()->json(['success' => true]);
+    }
 }

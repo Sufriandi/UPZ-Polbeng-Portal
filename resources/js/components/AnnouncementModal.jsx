@@ -13,6 +13,7 @@ import {
     Lock
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
 
 export const getAnnouncementStorageKey = (pendaftaran, programLifecycle) => {
     if (!pendaftaran?.id || !programLifecycle?.announcement_at) return null;
@@ -45,6 +46,9 @@ export const getAnnouncementOverlayState = ({ pendaftaran, programLifecycle, ser
     }
 
     if (syncedNowMs >= announcementMs) {
+        if (pendaftaran.announcement_seen_at) {
+            return { active: false, mode: null, remainingMs: 0, progressPct: 100, seenKey };
+        }
         const alreadySeen = seenKey ? localStorage.getItem(seenKey) === '1' : false;
         if (!alreadySeen) {
             return { active: true, mode: 'reveal', remainingMs: 0, progressPct: 100, seenKey };
@@ -361,6 +365,7 @@ const AnnouncementModal = ({ serverOffsetMs, onSeenSaved }) => {
         if (overlayState.seenKey) {
             localStorage.setItem(overlayState.seenKey, '1');
         }
+        api.post('/auth/announcement-seen').catch(() => {});
         onSeenSaved?.();
         if (isLulus) {
             navigate('/monitoring', { replace: true });
