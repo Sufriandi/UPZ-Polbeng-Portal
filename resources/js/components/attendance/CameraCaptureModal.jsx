@@ -500,7 +500,7 @@ const CameraCaptureModal = ({ isOpen, onClose, activity, onSuccess }) => {
                                 ) : (
                                     <span className="text-red-700 font-semibold">Tidak Terdeteksi</span>
                                 )}
-                                {!capturedImage && (
+                                {!snapshotBase64 && (
                                     <button
                                         type="button"
                                         onClick={startLocationWatch}
